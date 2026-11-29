@@ -1,0 +1,196 @@
+"""Orchestre un job de la file (déclenché par repository_dispatch).
+
+Pipeline (cahier des charges) :
+1. fetch.py   : légende, tag de lieu, médias
+2. extract.py : un seul appel IA -> liste de lieux
+3. places.py  : vérifie chaque lieu sur Google Places
+4. dedupe.py  : anti-doublon
+5. media.py   : image au bon moment, compression, upload
+6. écriture en base (Realtime prévient les deux téléphones)
+
+shortcut: un seul essai pour l'instant ; en cas d'échec le job passe direct
+en "to_check" avec la raison, sans les "3 essais espacés" prévus au cahier
+des charges (à ajouter via `next_attempt_at` + un déclenchement planifié).
+"""
+
+import os
+import sys
+import tempfile
+
+import requests
+
+import dedupe
+import extract
+import fetch
+import media
+import places
+
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+HEADERS = {
+    "apikey": SUPABASE_SERVICE_ROLE_KEY,
+    "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+    "Content-Type": "application/json",
+}
+
+
+def _rest(method: str, path: str, **kwargs):
+    response = requests.request(method, f"{SUPABASE_URL}/rest/v1/{path}", headers=HEADERS, timeout=30, **kwargs)
+    response.raise_for_status()
+    return response.json() if response.content else None
+
+
+def _fail_job(job_id: str, reason: str) -> None:
+    _rest("PATCH", f"import_job?id=eq.{job_id}", json={"status": "to_check", "failure_reason": reason})
+
+
+def run(job_id: str, url: str) -> None:
+    zones = _rest("GET", "zone?select=id,name_en,country_code")
+    existing_places = _rest(
+        "GET", "place?select=id,google_place_id,lat,lng,name_en,name_local,name_transcription"
+    )
+
+    with tempfile.TemporaryDirectory() as workdir:
+        fetched = fetch.fetch(url, workdir)
+        extracted = extract.extract_places(fetched["media_paths"], fetched["caption"], fetched["location_tag"])
+
+        if not extracted:
+            _fail_job(job_id, "Aucun lieu identifié par l'IA dans ce réel")
+            return
+
+        return_headers = {**HEADERS, "Prefer": "return=representation"}
+        source = _rest(
+            "POST",
+            "source",
+            json={
+                "platform": fetched["platform"],
+                "format": "video" if len(fetched["media_paths"]) == 1 else "carousel",
+                "canonical_url": url,
+                "creator": fetched["creator"],
+                "published_at": fetched["published_at"],
+                "caption": fetched["caption"],
+                "transcript": fetched["caption"],
+            },
+            headers=return_headers,
+        )[0]
+
+        for item in extracted:
+            zone = next((z for z in zones if z["name_en"].lower() == item["country"].lower()), None)
+            match = places.search_place(item["name_en"], item["city"])
+
+            lat = lng = None
+            google_place_id = None
+            address_local = opening_hours = business_status = None
+            to_confirm = False
+            review_status = "ok"
+
+            if match:
+                details = places.get_place_details(match["google_place_id"])
+                lat, lng = details["lat"], details["lng"]
+                google_place_id = details["google_place_id"]
+                address_local = details["address_local"]
+                opening_hours = details["opening_hours"]
+                business_status = details["business_status"]
+                if details["name"].strip().lower() != item["name_en"].strip().lower():
+                    to_confirm = True
+            else:
+                review_status = "to_check"
+
+            if zone is None:
+                zone = next((z for z in zones if z["name_en"] == "Unknown"), zones[0])
+
+            duplicate, match_type = dedupe.find_duplicate(
+                {
+                    "google_place_id": google_place_id,
+                    "lat": lat,
+                    "lng": lng,
+                    "name_en": item["name_en"],
+                    "name_local": item.get("name_local"),
+                    "name_transcription": item.get("name_transcription"),
+                },
+                existing_places,
+            )
+
+            if duplicate and match_type == "google_id":
+                place_id = duplicate["id"]
+            else:
+                if duplicate and match_type == "proposed":
+                    review_status = "to_review"
+                place_row = _rest(
+                    "POST",
+                    "place",
+                    json={
+                        "zone_id": zone["id"],
+                        "category": item["category"],
+                        "kind": item["kind"],
+                        "name_en": item["name_en"],
+                        "name_local": item.get("name_local"),
+                        "name_transcription": item.get("name_transcription"),
+                        "lat": lat,
+                        "lng": lng,
+                        "position_precision": "exact" if lat is not None else None,
+                        "google_place_id": google_place_id,
+                        "business_status": business_status,
+                        "address_local": address_local,
+                        "opening_hours": opening_hours,
+                        "price_min": item.get("price_min"),
+                        "price_max": item.get("price_max"),
+                        "currency": item.get("currency"),
+                        "extra_transport": item.get("extra_transport"),
+                        "summary": item.get("summary"),
+                        "tips": item.get("tips"),
+                        "dishes_to_order": item.get("dishes_to_order"),
+                        "to_confirm": to_confirm,
+                        "review_status": review_status,
+                    },
+                    headers=return_headers,
+                )[0]
+                place_id = place_row["id"]
+                existing_places.append(
+                    {
+                        "id": place_id,
+                        "google_place_id": google_place_id,
+                        "lat": lat,
+                        "lng": lng,
+                        "name_en": item["name_en"],
+                        "name_local": item.get("name_local"),
+                        "name_transcription": item.get("name_transcription"),
+                    }
+                )
+
+            _rest(
+                "POST",
+                "source_place",
+                json={
+                    "source_id": source["id"],
+                    "place_id": place_id,
+                    "rank": item.get("rank"),
+                    "timestamp_s": item.get("timestamp_s"),
+                    "slide_index": item.get("slide_index"),
+                    "creator_opinion": item.get("creator_opinion"),
+                },
+            )
+
+            if item.get("timestamp_s") is not None and fetched["media_paths"]:
+                try:
+                    frame_path = media.extract_frame(fetched["media_paths"][0], item["timestamp_s"], workdir)
+                    storage_path = media.upload_image(frame_path, place_id)
+                    _rest(
+                        "POST",
+                        "media",
+                        json={"place_id": place_id, "type": "reel_frame", "storage_path": storage_path},
+                    )
+                except Exception as exc:  # une image manquée ne doit pas faire échouer tout le job
+                    print(f"Image non récupérée pour {item['name_en']} : {exc}", file=sys.stderr)
+
+    _rest("PATCH", f"import_job?id=eq.{job_id}", json={"status": "done"})
+
+
+if __name__ == "__main__":
+    job_id = os.environ["JOB_ID"]
+    url = os.environ["JOB_URL"]
+    try:
+        run(job_id, url)
+    except Exception as exc:
+        _fail_job(job_id, str(exc))
+        raise

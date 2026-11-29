@@ -1,0 +1,117 @@
+"""Extraction des lieux depuis une vidéo / des images d'un réel.
+
+SEUL module qui parle à l'IA (isolé ici pour pouvoir changer de modèle
+sans toucher au reste du pipeline). Un seul appel, avec la vidéo ou les
+images, la légende et le tag de lieu ; renvoie une liste de lieux au
+format JSON validé par schéma.
+
+shortcut: les noms de paramètres du SDK google-genai (response_schema,
+Part.from_bytes...) sont écrits d'après la doc au moment de l'écriture ;
+vérifie-les contre la doc actuelle (ai.google.dev) avant le premier vrai
+import, le SDK et les noms de modèles changent souvent.
+"""
+
+import json
+import os
+from typing import Optional, TypedDict
+
+from google import genai
+from google.genai import types
+
+# Le nom exact du modèle Flash change souvent : vérifie-le dans la doc Google
+# (ai.google.dev/gemini-api/docs/models) avant de changer la valeur par défaut.
+MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+
+CATEGORIES = ["manger", "boire", "culture", "nature", "loisirs", "shopping", "sortir", "pratique"]
+KINDS = ["point", "area", "route", "chain", "taste", "tip"]
+
+RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "places": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name_en": {"type": "string"},
+                    "name_local": {"type": "string"},
+                    "name_transcription": {"type": "string"},
+                    "city": {"type": "string"},
+                    "country": {"type": "string"},
+                    "category": {"type": "string", "enum": CATEGORIES},
+                    "kind": {"type": "string", "enum": KINDS},
+                    "rank": {"type": "integer"},
+                    "timestamp_s": {"type": "number"},
+                    "slide_index": {"type": "integer"},
+                    "price_min": {"type": "number"},
+                    "price_max": {"type": "number"},
+                    "currency": {"type": "string"},
+                    "extra_transport": {"type": "string"},
+                    "tips": {"type": "string"},
+                    "dishes_to_order": {"type": "string"},
+                    "creator_opinion": {"type": "string"},
+                    "summary": {"type": "string"},
+                    "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+                },
+                "required": ["name_en", "city", "country", "category", "kind", "summary", "confidence"],
+            },
+        },
+    },
+    "required": ["places"],
+}
+
+
+class ExtractedPlace(TypedDict, total=False):
+    name_en: str
+    name_local: Optional[str]
+    name_transcription: Optional[str]
+    city: str
+    country: str
+    category: str
+    kind: str
+    rank: Optional[int]
+    timestamp_s: Optional[float]
+    slide_index: Optional[int]
+    price_min: Optional[float]
+    price_max: Optional[float]
+    currency: Optional[str]
+    extra_transport: Optional[str]
+    tips: Optional[str]
+    dishes_to_order: Optional[str]
+    creator_opinion: Optional[str]
+    summary: str
+    confidence: str
+
+
+PROMPT_TEMPLATE = (
+    "Tu regardes un réel de voyage en Asie. Légende : {caption!r}. "
+    "Tag de lieu : {location_tag}.\n"
+    "Liste chaque lieu réellement montré ou cité (un \"top 10\" donne 10 entrées, "
+    "chacune avec son rang et son timestamp_s ou slide_index). N'invente jamais "
+    "un lieu absent de la vidéo. Résumé réécrit (summary), sans codes promo, "
+    "hashtags ni bavardage. Donne ton degré de certitude (confidence)."
+)
+
+
+def extract_places(media_paths: list[str], caption: str, location_tag: Optional[str]) -> list[ExtractedPlace]:
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+
+    parts = []
+    for path in media_paths:
+        with open(path, "rb") as f:
+            data = f.read()
+        mime_type = "video/mp4" if path.endswith(".mp4") else "image/jpeg"
+        parts.append(types.Part.from_bytes(data=data, mime_type=mime_type))
+
+    parts.append(PROMPT_TEMPLATE.format(caption=caption, location_tag=location_tag or "aucun"))
+
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=parts,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=RESPONSE_SCHEMA,
+        ),
+    )
+    data = json.loads(response.text)
+    return data["places"]

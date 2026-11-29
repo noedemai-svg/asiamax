@@ -1,0 +1,33 @@
+name: import
+
+on:
+  repository_dispatch:
+    types: [import_place]
+
+jobs:
+  run-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Vérifier ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Installer les dépendances
+        run: pip install -r worker/requirements.txt
+
+      - name: Importer le lieu
+        working-directory: worker
+        run: python main.py
+        env:
+          JOB_ID: ${{ github.event.client_payload.job_id }}
+          JOB_URL: ${{ github.event.client_payload.url }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_PLACES_KEY: ${{ secrets.GOOGLE_PLACES_KEY }}
