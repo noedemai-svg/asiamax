@@ -48,8 +48,7 @@ function App() {
   const session = useSession()
   const person = usePerson(session?.user.email)
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('carte')
-  const [showOutOfTrip, setShowOutOfTrip] = useState(false)
-  const { places, error, reload } = usePlaces(showOutOfTrip)
+  const { places, error, reload } = usePlaces()
   const persons = useAllPersons()
   const noeId = persons.find((p) => p.email === TRIP_MEMBERS[0].email)?.id ?? null
   const hugoId = persons.find((p) => p.email === TRIP_MEMBERS[1].email)?.id ?? null
@@ -83,8 +82,8 @@ function App() {
           id: p.id,
           lng: p.lng,
           lat: p.lat,
-          color: p.out_of_trip ? '#8A857C' : categoryColor(p.category),
-          starred: !p.out_of_trip && (commonRating(ratingsMap[p.id]) ?? 0) >= 2,
+          color: categoryColor(p.category),
+          starred: (commonRating(ratingsMap[p.id]) ?? 0) >= 2,
         }))
       : tab === 'ajouter' && addPosition
         ? [{ lng: addPosition.lng, lat: addPosition.lat, color: categoryColor(addCategory) }]
@@ -103,38 +102,11 @@ function App() {
           onClick={tab === 'ajouter' ? setAddPosition : undefined}
           onMarkerClick={tab === 'carte' ? setSelectedId : undefined}
         />
-        {tab === 'carte' && (
-          <button
-            type="button"
-            aria-pressed={showOutOfTrip}
-            onClick={() => setShowOutOfTrip((v) => !v)}
-            style={{
-              position: 'absolute',
-              left: 12,
-              top: 12,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 13,
-              fontWeight: 600,
-              background: showOutOfTrip ? 'var(--color-ink)' : '#FFFFFF',
-              color: showOutOfTrip ? '#FFFFFF' : 'var(--color-ink)',
-              border: showOutOfTrip ? 'none' : '1px solid var(--color-border)',
-              borderRadius: 999,
-              padding: '6px 12px',
-              minHeight: 34,
-              boxShadow: 'var(--shadow-float)',
-            }}
-          >
-            <span style={{ width: 10, height: 10, borderRadius: 999, background: '#8A857C' }} />
-            Hors voyage
-          </button>
-        )}
         {(error || ratingsError) && (
           <p
             style={{
               position: 'absolute',
-              top: 56,
+              top: 12,
               left: 8,
               right: 8,
               background: 'var(--color-bg)',

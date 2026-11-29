@@ -7,7 +7,6 @@ export type PlaceSummary = {
   category: string
   lat: number
   lng: number
-  out_of_trip: boolean
   zone: { name_en: string } | { name_en: string }[] | null
 }
 
@@ -16,21 +15,20 @@ export function zoneName(zone: PlaceSummary['zone']): string | null {
   return Array.isArray(zone) ? (zone[0]?.name_en ?? null) : zone.name_en
 }
 
-export function usePlaces(includeOutOfTrip = false) {
+export function usePlaces() {
   const [places, setPlaces] = useState<PlaceSummary[]>([])
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(() => {
-    let query = supabase
+    supabase
       .from('place')
-      .select('id, name_en, category, lat, lng, out_of_trip, zone:zone_id(name_en)')
+      .select('id, name_en, category, lat, lng, zone:zone_id(name_en)')
       .not('lat', 'is', null)
-    if (!includeOutOfTrip) query = query.eq('out_of_trip', false)
-    query.then(({ data, error }) => {
-      if (error) setError(error.message)
-      else setPlaces((data ?? []) as PlaceSummary[])
-    })
-  }, [includeOutOfTrip])
+      .then(({ data, error }) => {
+        if (error) setError(error.message)
+        else setPlaces((data ?? []) as PlaceSummary[])
+      })
+  }, [])
 
   useEffect(reload, [reload])
 

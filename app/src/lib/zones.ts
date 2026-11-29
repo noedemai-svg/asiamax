@@ -1,21 +1,21 @@
 import { supabase } from './supabase'
 
-export const OUT_OF_TRIP_ZONE_NAME = 'Out of trip'
+const UNKNOWN_ZONE_NAME = 'Unknown'
 
-export type ResolvedZone = { id: string; name: string; outOfTrip: boolean }
+export type ResolvedZone = { id: string; name: string }
 
-async function outOfTripZone(): Promise<ResolvedZone> {
-  const { data, error } = await supabase.from('zone').select('id').eq('name_en', OUT_OF_TRIP_ZONE_NAME).single()
-  if (error || !data) throw new Error(`Zone "${OUT_OF_TRIP_ZONE_NAME}" introuvable en base`)
-  return { id: data.id, name: OUT_OF_TRIP_ZONE_NAME, outOfTrip: true }
+async function unknownZone(): Promise<ResolvedZone> {
+  const { data, error } = await supabase.from('zone').select('id').eq('name_en', UNKNOWN_ZONE_NAME).single()
+  if (error || !data) throw new Error(`Zone "${UNKNOWN_ZONE_NAME}" introuvable en base`)
+  return { id: data.id, name: UNKNOWN_ZONE_NAME }
 }
 
 /**
  * Déduit le pays (zone) depuis une position, n'importe où dans le monde :
  * si le pays n'a pas encore de zone, elle est créée à la volée (pour
  * pouvoir réutiliser l'app sur d'autres voyages, pas seulement les pays
- * prévus pour celui-ci). "Hors voyage" ne sert plus qu'au cas où la
- * position ne peut pas être rattachée à un pays (pleine mer, API indisponible).
+ * prévus pour celui-ci). "Unknown" ne sert plus que si la position ne peut
+ * pas être rattachée à un pays (pleine mer, API indisponible).
  */
 export async function resolveZone(lng: number, lat: number): Promise<ResolvedZone> {
   let countryCode: string | null = null
@@ -29,13 +29,13 @@ export async function resolveZone(lng: number, lat: number): Promise<ResolvedZon
       countryName = props?.country ?? null
     }
   } catch {
-    // réseau coupé ou API indisponible : on range en "hors voyage"
+    // réseau coupé ou API indisponible
   }
 
-  if (!countryCode || !countryName) return outOfTripZone()
+  if (!countryCode || !countryName) return unknownZone()
 
   const { data: existing } = await supabase.from('zone').select('id, name_en').eq('country_code', countryCode).maybeSingle()
-  if (existing) return { id: existing.id, name: existing.name_en, outOfTrip: false }
+  if (existing) return { id: existing.id, name: existing.name_en }
 
   const { data: created, error: createError } = await supabase
     .from('zone')
@@ -45,8 +45,8 @@ export async function resolveZone(lng: number, lat: number): Promise<ResolvedZon
   if (createError || !created) {
     // une autre requête a pu créer la zone entre-temps (concurrence rare) : on la relit
     const { data: retry } = await supabase.from('zone').select('id, name_en').eq('country_code', countryCode).maybeSingle()
-    if (retry) return { id: retry.id, name: retry.name_en, outOfTrip: false }
+    if (retry) return { id: retry.id, name: retry.name_en }
     throw new Error(createError?.message ?? 'Création de la zone impossible')
   }
-  return { id: created.id, name: created.name_en, outOfTrip: false }
+  return { id: created.id, name: created.name_en }
 }

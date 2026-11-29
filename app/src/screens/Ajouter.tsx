@@ -76,7 +76,6 @@ export function Ajouter({
       .from('place')
       .insert({
         zone_id: zone.id,
-        out_of_trip: zone.outOfTrip,
         category,
         kind: 'point',
         name_en: name.trim(),
@@ -248,8 +247,8 @@ export function Ajouter({
             {position ? `${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}` : 'Touche la carte pour placer le lieu'}
           </span>
           {(zoneLoading || zone) && (
-            <span style={{ background: zone?.outOfTrip ? '#FBEBC2' : '#F1ECE3', borderRadius: 6, padding: '4px 8px' }}>
-              {zoneLoading ? 'Détection de la zone...' : `Zone : ${zone!.name}${zone!.outOfTrip ? ' (hors voyage, masqué par défaut)' : ''}`}
+            <span style={{ background: '#F1ECE3', borderRadius: 6, padding: '4px 8px' }}>
+              {zoneLoading ? 'Détection de la zone...' : `Zone : ${zone!.name}`}
             </span>
           )}
         </div>
