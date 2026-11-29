@@ -3,22 +3,32 @@ import './App.css'
 import { MapCanvas, type MapMarker } from './lib/MapCanvas'
 import { usePlaces, type PlaceSummary } from './lib/places'
 import { categoryColor, type Category } from './lib/categories'
+import { useSession } from './lib/auth'
+import { usePerson } from './lib/person'
 import { Carte } from './screens/Carte'
 import { Ajouter } from './screens/Ajouter'
 import { Fiche } from './screens/Fiche'
+import { Noter } from './screens/Noter'
+import { Connexion } from './screens/Connexion'
 
 const TABS = [
   { key: 'carte', label: 'Carte' },
+  { key: 'noter', label: 'Noter' },
   { key: 'ajouter', label: 'Ajouter' },
 ] as const
 
 function App() {
+  const session = useSession()
+  const person = usePerson(session?.user.email)
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('carte')
   const { places, error, reload } = usePlaces()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [ficheId, setFicheId] = useState<string | null>(null)
   const [addPosition, setAddPosition] = useState<{ lng: number; lat: number } | null>(null)
   const [addCategory, setAddCategory] = useState<Category>('manger')
+
+  if (session === undefined) return null
+  if (session === null || !person) return <Connexion />
 
   if (ficheId) {
     return (
@@ -37,7 +47,7 @@ function App() {
   const markers: MapMarker[] =
     tab === 'carte'
       ? places.map((p) => ({ id: p.id, lng: p.lng, lat: p.lat, color: categoryColor(p.category) }))
-      : addPosition
+      : tab === 'ajouter' && addPosition
         ? [{ lng: addPosition.lng, lat: addPosition.lat, color: categoryColor(addCategory) }]
         : []
 
@@ -72,6 +82,11 @@ function App() {
               reload()
             }}
           />
+        )}
+        {tab === 'noter' && (
+          <div style={{ position: 'absolute', inset: 0, background: 'var(--color-bg)', overflowY: 'auto' }}>
+            <Noter person={person} />
+          </div>
         )}
       </div>
       <nav className="tabbar">
