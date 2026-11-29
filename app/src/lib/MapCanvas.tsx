@@ -15,6 +15,7 @@ export type MapMarker = {
   lng: number
   lat: number
   color: string
+  starred?: boolean
 }
 
 type Props = {
@@ -63,7 +64,7 @@ export function MapCanvas({ center, zoom, markers = [], onClick, onMarkerClick }
     const map = mapRef.current
     if (!map) return
     markersRef.current.forEach((m) => m.remove())
-    markersRef.current = markers.map((m) => {
+    markersRef.current = markers.flatMap((m) => {
       const marker = new Marker({ color: m.color }).setLngLat([m.lng, m.lat]).addTo(map)
       if (m.id) {
         marker.getElement().addEventListener('click', (e) => {
@@ -71,7 +72,17 @@ export function MapCanvas({ center, zoom, markers = [], onClick, onMarkerClick }
           onMarkerClick?.(m.id!)
         })
       }
-      return marker
+      if (!m.starred) return [marker]
+      // badge étoile doré : un 2e marker non interactif, décalé en haut à droite du pin
+      const starEl = document.createElement('div')
+      starEl.textContent = '★'
+      starEl.style.color = '#D99A00'
+      starEl.style.fontSize = '16px'
+      starEl.style.pointerEvents = 'none'
+      const starMarker = new Marker({ element: starEl, anchor: 'center', offset: [10, -22] })
+        .setLngLat([m.lng, m.lat])
+        .addTo(map)
+      return [marker, starMarker]
     })
   }, [markers, onMarkerClick])
 

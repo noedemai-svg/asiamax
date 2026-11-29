@@ -1,20 +1,29 @@
 import { categoryColor, CATEGORIES } from '../lib/categories'
 import { zoneName, type PlaceSummary } from '../lib/places'
+import { commonRating, type PersonRatings } from '../lib/ratings'
 
 function categoryLabel(value: string): string {
   return CATEGORIES.find((c) => c.value === value)?.label ?? value
 }
 
+function stars(n: number | null): string {
+  return n ? '★'.repeat(n) : 'pas encore noté'
+}
+
 export function Carte({
   selected,
+  ratings,
   onOpenFiche,
   onClose,
 }: {
   selected: PlaceSummary | null
+  ratings: PersonRatings | undefined
   onOpenFiche: (id: string) => void
   onClose: () => void
 }) {
   if (!selected) return null
+
+  const common = commonRating(ratings)
 
   return (
     <div
@@ -31,6 +40,14 @@ export function Carte({
       <h2 style={{ color: categoryColor(selected.category) }}>{selected.name_en}</h2>
       <p>
         {categoryLabel(selected.category)} · {zoneName(selected.zone) ?? 'zone inconnue'}
+      </p>
+      <p>
+        {common !== null ? (
+          <span>{common.toFixed(1).replace('.', ',')} en moyenne</span>
+        ) : (
+          <span>Pas encore noté</span>
+        )}
+        {' · '}Noé : {stars(ratings?.noe ?? null)} · Hugo : {stars(ratings?.hugo ?? null)}
       </p>
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" onClick={() => onOpenFiche(selected.id)}>

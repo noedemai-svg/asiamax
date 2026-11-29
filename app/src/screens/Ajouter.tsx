@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CATEGORIES, type Category } from '../lib/categories'
+import { uploadPhoto, MAX_PHOTOS } from '../lib/photos'
 
 type Zone = { id: string; name_en: string }
 
@@ -18,6 +19,7 @@ export function Ajouter({
   const [zones, setZones] = useState<Zone[]>([])
   const [name, setName] = useState('')
   const [zoneId, setZoneId] = useState('')
+  const [photos, setPhotos] = useState<File[]>([])
   const [status, setStatus] = useState<string | null>(null)
 
   useEffect(() => {
@@ -45,22 +47,43 @@ export function Ajouter({
       return
     }
     setStatus('Enregistrement...')
-    const { error } = await supabase.from('place').insert({
-      zone_id: zoneId,
-      category,
-      kind: 'point',
-      name_en: name.trim(),
-      lat: position.lat,
-      lng: position.lng,
-      position_precision: 'approx',
-    })
-    if (error) {
-      setStatus(error.message)
+    const { data, error } = await supabase
+      .from('place')
+      .insert({
+        zone_id: zoneId,
+        category,
+        kind: 'point',
+        name_en: name.trim(),
+        lat: position.lat,
+        lng: position.lng,
+        position_precision: 'approx',
+      })
+      .select('id')
+      .single()
+    if (error || !data) {
+      setStatus(error?.message ?? 'Erreur')
       return
+    }
+    if (photos.length > 0) {
+      setStatus('Envoi des photos...')
+      for (const file of photos) {
+        try {
+          await uploadPhoto(data.id, file)
+        } catch (err) {
+          setStatus(err instanceof Error ? err.message : "Échec de l'envoi d'une photo")
+        }
+      }
     }
     setStatus('Lieu ajouté !')
     setName('')
+    setPhotos([])
     onAdded()
+  }
+
+  function handlePhotosChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []).slice(0, MAX_PHOTOS)
+    e.target.value = ''
+    setPhotos(files)
   }
 
   return (
@@ -103,6 +126,11 @@ export function Ajouter({
           ))}
         </select>
       </label>
+      <label>
+        Photos (3 maximum)
+        <input type="file" accept="image/*" multiple onChange={handlePhotosChange} />
+      </label>
+      {photos.length > 0 && <p>{photos.length} photo(s) sélectionnée(s)</p>}
       <p>{position ? `Position : ${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}` : 'Touche la carte pour placer le lieu.'}</p>
       <button type="submit">Ajouter</button>
       {status && <p>{status}</p>}

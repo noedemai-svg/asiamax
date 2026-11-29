@@ -5,6 +5,7 @@ import { usePlaces, type PlaceSummary } from './lib/places'
 import { categoryColor, type Category } from './lib/categories'
 import { useSession } from './lib/auth'
 import { usePerson } from './lib/person'
+import { commonRating, useRatingsMap } from './lib/ratings'
 import { Carte } from './screens/Carte'
 import { Ajouter } from './screens/Ajouter'
 import { Fiche } from './screens/Fiche'
@@ -22,6 +23,7 @@ function App() {
   const person = usePerson(session?.user.email)
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('carte')
   const { places, error, reload } = usePlaces()
+  const ratingsMap = useRatingsMap()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [ficheId, setFicheId] = useState<string | null>(null)
   const [addPosition, setAddPosition] = useState<{ lng: number; lat: number } | null>(null)
@@ -34,6 +36,7 @@ function App() {
     return (
       <Fiche
         placeId={ficheId}
+        ratings={ratingsMap[ficheId] ?? { noe: null, hugo: null }}
         onBack={() => setFicheId(null)}
         onDeleted={() => {
           setFicheId(null)
@@ -46,7 +49,13 @@ function App() {
 
   const markers: MapMarker[] =
     tab === 'carte'
-      ? places.map((p) => ({ id: p.id, lng: p.lng, lat: p.lat, color: categoryColor(p.category) }))
+      ? places.map((p) => ({
+          id: p.id,
+          lng: p.lng,
+          lat: p.lat,
+          color: categoryColor(p.category),
+          starred: (commonRating(ratingsMap[p.id]) ?? 0) >= 2,
+        }))
       : tab === 'ajouter' && addPosition
         ? [{ lng: addPosition.lng, lat: addPosition.lat, color: categoryColor(addCategory) }]
         : []
@@ -70,7 +79,12 @@ function App() {
           </p>
         )}
         {tab === 'carte' && (
-          <Carte selected={selected} onOpenFiche={setFicheId} onClose={() => setSelectedId(null)} />
+          <Carte
+            selected={selected}
+            ratings={selected ? ratingsMap[selected.id] : undefined}
+            onOpenFiche={setFicheId}
+            onClose={() => setSelectedId(null)}
+          />
         )}
         {tab === 'ajouter' && (
           <Ajouter
