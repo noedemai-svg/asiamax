@@ -28,7 +28,7 @@ export function Carte() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [ficheId, setFicheId] = useState<string | null>(null)
 
-  useEffect(() => {
+  function loadPlaces() {
     supabase
       .from('place')
       .select('id, name_en, category, lat, lng, zone:zone_id(name_en)')
@@ -40,10 +40,22 @@ export function Carte() {
         }
         setPlaces((data ?? []) as PlaceSummary[])
       })
-  }, [])
+  }
+
+  useEffect(loadPlaces, [])
 
   if (ficheId) {
-    return <Fiche placeId={ficheId} onBack={() => setFicheId(null)} />
+    return (
+      <Fiche
+        placeId={ficheId}
+        onBack={() => setFicheId(null)}
+        onDeleted={() => {
+          setFicheId(null)
+          setSelectedId(null)
+          loadPlaces()
+        }}
+      />
+    )
   }
 
   const markers: MapMarker[] = places.map((p) => ({

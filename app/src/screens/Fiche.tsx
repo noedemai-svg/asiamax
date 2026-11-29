@@ -29,9 +29,27 @@ function zoneName(zone: PlaceDetail['zone']): string | null {
   return Array.isArray(zone) ? (zone[0]?.name_en ?? null) : zone.name_en
 }
 
-export function Fiche({ placeId, onBack }: { placeId: string; onBack: () => void }) {
+export function Fiche({
+  placeId,
+  onBack,
+  onDeleted,
+}: {
+  placeId: string
+  onBack: () => void
+  onDeleted: () => void
+}) {
   const [place, setPlace] = useState<PlaceDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  async function handleDelete() {
+    if (!confirm('Supprimer ce lieu définitivement ?')) return
+    const { error } = await supabase.from('place').delete().eq('id', placeId)
+    if (error) {
+      setError(error.message)
+      return
+    }
+    onDeleted()
+  }
 
   useEffect(() => {
     supabase
@@ -78,6 +96,11 @@ export function Fiche({ placeId, onBack }: { placeId: string; onBack: () => void
             {place.summary && <p>{place.summary}</p>}
             {place.tips && <p>Astuces : {place.tips}</p>}
             {place.dishes_to_order && <p>Plats à commander : {place.dishes_to_order}</p>}
+            <p>
+              <button type="button" onClick={handleDelete}>
+                Supprimer ce lieu
+              </button>
+            </p>
           </>
         )}
       </div>

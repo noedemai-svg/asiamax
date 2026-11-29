@@ -1,6 +1,12 @@
-import { Map as MapLibreMap, Marker, type MapMouseEvent } from 'maplibre-gl'
+import { Map as MapLibreMap, Marker, setWorkerUrl, type MapMouseEvent } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef } from 'react'
+
+// Vite ne détecte pas le Worker construit en interne par maplibre-gl, donc le
+// fichier n'est jamais mis dans le build : sans cette ligne, seul le fond de
+// carte (relief) s'affiche, sans routes, labels ni villes.
+setWorkerUrl(maplibreWorkerUrl)
 
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 
