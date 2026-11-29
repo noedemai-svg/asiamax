@@ -16,25 +16,35 @@ export function isVeryDifferent(r: PersonRatings | undefined): boolean {
   return Math.abs(r.noe - r.hugo) >= 2
 }
 
-export function useRatingsMap(): PlaceRatings {
+/**
+ * noeId/hugoId : ids réels de la table `person`. On compare des ids, jamais
+ * des noms (un accent mal encodé après un copier-coller suffit à casser une
+ * comparaison de chaînes, alors qu'un id ne bouge jamais).
+ */
+export function useRatingsMap(noeId: string | null, hugoId: string | null) {
   const [ratings, setRatings] = useState<PlaceRatings>({})
+  const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(() => {
+    if (!noeId || !hugoId) return
     supabase
       .from('rating')
-      .select('place_id, stars, person:person_id(name)')
-      .then(({ data }) => {
+      .select('place_id, person_id, stars')
+      .then(({ data, error }) => {
+        if (error) {
+          setError(error.message)
+          return
+        }
         const map: PlaceRatings = {}
         for (const row of data ?? []) {
-          const person = Array.isArray(row.person) ? row.person[0] : row.person
           const entry = map[row.place_id] ?? { noe: null, hugo: null }
-          if (person?.name === 'Noé') entry.noe = row.stars
-          else if (person?.name === 'Hugo') entry.hugo = row.stars
+          if (row.person_id === noeId) entry.noe = row.stars
+          else if (row.person_id === hugoId) entry.hugo = row.stars
           map[row.place_id] = entry
         }
         setRatings(map)
       })
-  }, [])
+  }, [noeId, hugoId])
 
   useEffect(() => {
     reload()
@@ -47,5 +57,5 @@ export function useRatingsMap(): PlaceRatings {
     }
   }, [reload])
 
-  return ratings
+  return { ratings, error }
 }

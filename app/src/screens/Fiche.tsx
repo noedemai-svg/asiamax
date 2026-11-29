@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { categoryColor, CATEGORIES } from '../lib/categories'
-import { commonRating, isVeryDifferent, type PersonRatings } from '../lib/ratings'
+import type { PersonRatings } from '../lib/ratings'
+import { RatingSummary } from '../lib/RatingSummary'
 import { listPhotos, uploadPhoto, deletePhoto, MAX_PHOTOS, type Photo } from '../lib/photos'
 
 type PlaceDetail = {
@@ -29,10 +30,6 @@ function categoryLabel(value: string): string {
 function zoneName(zone: PlaceDetail['zone']): string | null {
   if (!zone) return null
   return Array.isArray(zone) ? (zone[0]?.name_en ?? null) : zone.name_en
-}
-
-function stars(n: number): string {
-  return '★'.repeat(n)
 }
 
 export function Fiche({
@@ -109,10 +106,6 @@ export function Fiche({
     }
   }
 
-  const common = commonRating(ratings)
-  const veryDifferent = isVeryDifferent(ratings)
-  const waitingFor = ratings.noe === null ? 'Noé' : ratings.hugo === null ? 'Hugo' : null
-
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'var(--color-bg)', overflowY: 'auto' }}>
       <div style={{ padding: 16 }}>
@@ -149,28 +142,22 @@ export function Fiche({
 
         {place && (
           <>
-            <h1 style={{ color: categoryColor(place.category) }}>{place.name_en}</h1>
+            <h1 style={{ color: categoryColor(place.category), fontFamily: 'var(--font-heading)' }}>{place.name_en}</h1>
             {place.name_local && (
               <p className="name-local">
                 {place.name_local}
                 {place.name_transcription ? ` (${place.name_transcription})` : ''}
               </p>
             )}
-            <p>
+            <p style={{ color: 'var(--color-text-secondary)' }}>
               {categoryLabel(place.category)} · {zoneName(place.zone) ?? 'zone inconnue'}
               {place.to_confirm && ' · à confirmer'}
               {place.review_status !== 'ok' && ' · à vérifier'}
             </p>
 
-            <p>
-              {common !== null ? `${common.toFixed(1).replace('.', ',')} en moyenne` : 'Pas encore noté'}
-              <br />
-              Noé {ratings.noe !== null ? stars(ratings.noe) : '(pas encore noté)'}
-              {' / '}
-              Hugo {ratings.hugo !== null ? stars(ratings.hugo) : '(pas encore noté)'}
-              {waitingFor && <> · en attente de {waitingFor}</>}
-              {veryDifferent && <> · Avis très différents</>}
-            </p>
+            <div style={{ margin: '12px 0' }}>
+              <RatingSummary ratings={ratings} />
+            </div>
 
             {place.address_local && <p>{place.address_local}</p>}
             {place.opening_hours && <p>Horaires : {place.opening_hours}</p>}

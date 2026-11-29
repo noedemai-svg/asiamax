@@ -1,10 +1,6 @@
 import { useState } from 'react'
 import { signInWithPassword } from '../lib/auth'
-
-const TRIP_MEMBERS = [
-  { name: 'Noé', email: 'noe.demai@edu.escp.eu' },
-  { name: 'Hugo', email: 'hugo.meyrand@edu.escp.eu' },
-]
+import { TRIP_MEMBERS } from '../lib/person'
 
 export function Connexion() {
   const [email, setEmail] = useState<string | null>(null)

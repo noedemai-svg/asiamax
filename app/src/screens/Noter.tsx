@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { categoryColor, CATEGORIES } from '../lib/categories'
-import type { Person } from '../lib/person'
+import { TRIP_MEMBERS, type Person } from '../lib/person'
 
 type QueuePlace = {
   id: string
@@ -124,7 +124,7 @@ export function Noter({ person }: { person: Person }) {
   if (!queue) return <p style={{ padding: 16 }}>Chargement...</p>
   if (!current) return <p style={{ padding: 16 }}>Tout est noté pour l'instant !</p>
 
-  const partnerName = person.name === 'Noé' ? 'Hugo' : 'Noé'
+  const partnerName = TRIP_MEMBERS.find((m) => m.email !== person.email)?.name ?? '?'
 
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
