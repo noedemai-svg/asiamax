@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sendLoginCode, verifyLoginCode } from '../lib/auth'
+import { signInWithPassword } from '../lib/auth'
 
 const TRIP_MEMBERS = [
   { name: 'Noé', email: 'noe.demai@edu.escp.eu' },
@@ -8,28 +8,17 @@ const TRIP_MEMBERS = [
 
 export function Connexion() {
   const [email, setEmail] = useState<string | null>(null)
-  const [code, setCode] = useState('')
+  const [password, setPassword] = useState('')
   const [status, setStatus] = useState<string | null>(null)
-  const [sending, setSending] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  async function handleChoose(chosenEmail: string) {
-    setSending(true)
-    setStatus(null)
-    const { error } = await sendLoginCode(chosenEmail)
-    setSending(false)
-    if (error) {
-      setStatus(error.message)
-      return
-    }
-    setEmail(chosenEmail)
-    setStatus(`Code envoyé à ${chosenEmail}.`)
-  }
-
-  async function handleVerify(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!email) return
-    setStatus('Vérification...')
-    const { error } = await verifyLoginCode(email, code.trim())
+    setSubmitting(true)
+    setStatus(null)
+    const { error } = await signInWithPassword(email, password)
+    setSubmitting(false)
     if (error) {
       setStatus(error.message)
       return
@@ -38,32 +27,49 @@ export function Connexion() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100svh', gap: 16, padding: 16 }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100svh',
+        gap: 16,
+        padding: 16,
+      }}
+    >
       <h1>ASIA MAX</h1>
       {!email ? (
         <>
           <p>Qui es-tu ?</p>
           <div style={{ display: 'flex', gap: 8 }}>
             {TRIP_MEMBERS.map((m) => (
-              <button key={m.email} type="button" disabled={sending} onClick={() => handleChoose(m.email)}>
+              <button key={m.email} type="button" onClick={() => setEmail(m.email)}>
                 {m.name}
               </button>
             ))}
           </div>
         </>
       ) : (
-        <form onSubmit={handleVerify} style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 280 }}>
+        <form
+          onSubmit={handleSubmit}
+          style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 280 }}
+        >
           <label>
-            Code reçu par email
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              inputMode="numeric"
-              autoFocus
-            />
+            Mot de passe
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
           </label>
-          <button type="submit">Valider</button>
-          <button type="button" onClick={() => setEmail(null)}>
+          <button type="submit" disabled={submitting}>
+            Se connecter
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEmail(null)
+              setPassword('')
+              setStatus(null)
+            }}
+          >
             Changer de personne
           </button>
         </form>

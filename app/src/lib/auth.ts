@@ -14,12 +14,8 @@ export function useSession() {
   return session
 }
 
-export function sendLoginCode(email: string) {
-  return supabase.auth.signInWithOtp({ email })
-}
-
-export function verifyLoginCode(email: string, token: string) {
-  return supabase.auth.verifyOtp({ email, token, type: 'email' })
+export function signInWithPassword(email: string, password: string) {
+  return supabase.auth.signInWithPassword({ email, password })
 }
 
 export function signOut() {
