@@ -37,7 +37,12 @@ export function MapCanvas({ center, zoom, markers = [], onClick, onMarkerClick }
       style: MAP_STYLE_URL,
       center,
       zoom,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
     })
+    // garde le pincement pour zoomer, mais pas la rotation à 2 doigts
+    map.touchZoomRotate.disableRotation()
     mapRef.current = map
     return () => map.remove()
     // center/zoom only matter at creation; the map pans/zooms freely after that
