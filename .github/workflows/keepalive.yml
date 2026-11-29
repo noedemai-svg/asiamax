@@ -11,10 +11,16 @@ jobs:
     steps:
       - name: Lire une table pour garder le projet Supabase actif
         run: |
-          curl -sf "${SUPABASE_URL}/rest/v1/person?select=id&limit=1" \
-            -H "apikey: ${SUPABASE_ANON_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-            > /dev/null
+          body_file=$(mktemp)
+          http_code=$(curl -s -o "$body_file" -w '%{http_code}' \
+            "${SUPABASE_URL}/rest/v1/person?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}")
+          echo "HTTP $http_code"
+          cat "$body_file"
+          echo
+          if [ "$http_code" -ge 400 ]; then
+            exit 1
+          fi
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
