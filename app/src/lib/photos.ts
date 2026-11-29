@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
 const BUCKET = 'media'
@@ -19,6 +20,44 @@ export async function listPhotos(placeId: string): Promise<Photo[]> {
     path: m.storage_path,
     url: supabase.storage.from(BUCKET).getPublicUrl(m.storage_path).data.publicUrl,
   }))
+}
+
+export async function getMainPhoto(placeId: string): Promise<Photo | null> {
+  const { data, error } = await supabase
+    .from('media')
+    .select('id, storage_path')
+    .eq('place_id', placeId)
+    .eq('type', 'personal_photo')
+    .order('created_at')
+    .limit(1)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return null
+  return { id: data.id, path: data.storage_path, url: supabase.storage.from(BUCKET).getPublicUrl(data.storage_path).data.publicUrl }
+}
+
+export function useMainPhoto(placeId: string | null): Photo | null {
+  const [photo, setPhoto] = useState<Photo | null>(null)
+
+  useEffect(() => {
+    if (!placeId) {
+      setPhoto(null)
+      return
+    }
+    let cancelled = false
+    getMainPhoto(placeId)
+      .then((p) => {
+        if (!cancelled) setPhoto(p)
+      })
+      .catch(() => {
+        if (!cancelled) setPhoto(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [placeId])
+
+  return photo
 }
 
 async function compressToWebp(file: File): Promise<Blob> {

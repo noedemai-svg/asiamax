@@ -24,6 +24,7 @@ export function usePlaces() {
       .from('place')
       .select('id, name_en, category, lat, lng, zone:zone_id(name_en)')
       .not('lat', 'is', null)
+      .eq('out_of_trip', false)
       .then(({ data, error }) => {
         if (error) setError(error.message)
         else setPlaces((data ?? []) as PlaceSummary[])

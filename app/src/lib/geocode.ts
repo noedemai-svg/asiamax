@@ -8,7 +8,7 @@ type PhotonFeature = {
 export type GeocodeResult = { name: string; subtitle: string; lng: number; lat: number }
 
 export async function searchPlace(query: string): Promise<GeocodeResult[]> {
-  const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=5`)
+  const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=5&lang=en`)
   if (!res.ok) throw new Error('Recherche indisponible pour le moment')
   const data: { features: PhotonFeature[] } = await res.json()
   return data.features.map((f) => ({

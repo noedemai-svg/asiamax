@@ -1,7 +1,8 @@
-import { categoryColor, CATEGORIES } from '../lib/categories'
+import { categoryColor, categoryIcon, CATEGORIES } from '../lib/categories'
 import { zoneName, type PlaceSummary } from '../lib/places'
 import type { PersonRatings } from '../lib/ratings'
 import { RatingSummary } from '../lib/RatingSummary'
+import { useMainPhoto } from '../lib/photos'
 
 function categoryLabel(value: string): string {
   return CATEGORIES.find((c) => c.value === value)?.label ?? value
@@ -18,6 +19,8 @@ export function Carte({
   onOpenFiche: (id: string) => void
   onClose: () => void
 }) {
+  const photo = useMainPhoto(selected?.id ?? null)
+
   if (!selected) return null
 
   return (
@@ -35,6 +38,28 @@ export function Carte({
         gap: 8,
       }}
     >
+      {photo ? (
+        <img
+          src={photo.url}
+          alt=""
+          style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 10 }}
+        />
+      ) : (
+        <div
+          style={{
+            width: '100%',
+            height: 140,
+            borderRadius: 10,
+            background: 'var(--color-border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 40,
+          }}
+        >
+          {categoryIcon(selected.category)}
+        </div>
+      )}
       <h2 style={{ color: categoryColor(selected.category), fontFamily: 'var(--font-heading)' }}>{selected.name_en}</h2>
       <p style={{ color: 'var(--color-text-secondary)' }}>
         {categoryLabel(selected.category)} · {zoneName(selected.zone) ?? 'zone inconnue'}

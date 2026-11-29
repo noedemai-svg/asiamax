@@ -3,8 +3,7 @@ import { supabase } from '../lib/supabase'
 import { CATEGORIES, type Category } from '../lib/categories'
 import { uploadPhoto, MAX_PHOTOS } from '../lib/photos'
 import { searchPlace, type GeocodeResult } from '../lib/geocode'
-
-type Zone = { id: string; name_en: string }
+import { resolveZone, type ResolvedZone } from '../lib/zones'
 
 export function Ajouter({
   position,
@@ -19,9 +18,9 @@ export function Ajouter({
   onCategoryChange: (category: Category) => void
   onAdded: () => void
 }) {
-  const [zones, setZones] = useState<Zone[]>([])
   const [name, setName] = useState('')
-  const [zoneId, setZoneId] = useState('')
+  const [zone, setZone] = useState<ResolvedZone | null>(null)
+  const [zoneLoading, setZoneLoading] = useState(false)
   const [photos, setPhotos] = useState<File[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -29,18 +28,26 @@ export function Ajouter({
   const [searching, setSearching] = useState(false)
 
   useEffect(() => {
-    supabase
-      .from('zone')
-      .select('id, name_en')
-      .then(({ data, error }) => {
-        if (error) {
-          setStatus(error.message)
-          return
-        }
-        setZones(data ?? [])
-        setZoneId((current) => current || (data && data[0]?.id) || '')
+    if (!position) {
+      setZone(null)
+      return
+    }
+    let cancelled = false
+    setZoneLoading(true)
+    resolveZone(position.lng, position.lat)
+      .then((z) => {
+        if (!cancelled) setZone(z)
       })
-  }, [])
+      .catch((err) => {
+        if (!cancelled) setStatus(err instanceof Error ? err.message : 'Zone introuvable')
+      })
+      .finally(() => {
+        if (!cancelled) setZoneLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [position])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -48,15 +55,16 @@ export function Ajouter({
       setStatus('Touche la carte pour placer le lieu.')
       return
     }
-    if (!name.trim() || !zoneId) {
-      setStatus('Nom et zone sont obligatoires.')
+    if (!name.trim() || !zone) {
+      setStatus('Le nom est obligatoire, et la zone doit être détectée.')
       return
     }
     setStatus('Enregistrement...')
     const { data, error } = await supabase
       .from('place')
       .insert({
-        zone_id: zoneId,
+        zone_id: zone.id,
+        out_of_trip: zone.outOfTrip,
         category,
         kind: 'point',
         name_en: name.trim(),
@@ -177,21 +185,18 @@ export function Ajouter({
         </select>
       </label>
       <label>
-        Zone
-        <select value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
-          {zones.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.name_en}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
         Photos (3 maximum)
         <input type="file" accept="image/*" multiple onChange={handlePhotosChange} />
       </label>
       {photos.length > 0 && <p>{photos.length} photo(s) sélectionnée(s)</p>}
       <p>{position ? `Position : ${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}` : 'Touche la carte pour placer le lieu.'}</p>
+      <p style={{ color: 'var(--color-text-secondary)' }}>
+        {zoneLoading
+          ? 'Détection de la zone...'
+          : zone
+            ? `Zone : ${zone.name}${zone.outOfTrip ? ' (hors des pays du voyage, masqué par défaut)' : ''}`
+            : ''}
+      </p>
       <button type="submit">Ajouter</button>
       {status && <p>{status}</p>}
       </form>
