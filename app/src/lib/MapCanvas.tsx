@@ -1,0 +1,59 @@
+import { Map as MapLibreMap, Marker, type MapMouseEvent } from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { useEffect, useRef } from 'react'
+
+export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+
+export type MapMarker = {
+  lng: number
+  lat: number
+  color: string
+}
+
+type Props = {
+  center: [number, number]
+  zoom: number
+  markers?: MapMarker[]
+  onClick?: (lngLat: { lng: number; lat: number }) => void
+}
+
+export function MapCanvas({ center, zoom, markers = [], onClick }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<MapLibreMap | null>(null)
+  const markersRef = useRef<Marker[]>([])
+
+  useEffect(() => {
+    if (!containerRef.current) return
+    const map = new MapLibreMap({
+      container: containerRef.current,
+      style: MAP_STYLE_URL,
+      center,
+      zoom,
+    })
+    mapRef.current = map
+    return () => map.remove()
+    // center/zoom only matter at creation; the map pans/zooms freely after that
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const handler = (e: MapMouseEvent) => onClick?.(e.lngLat)
+    if (onClick) map.on('click', handler)
+    return () => {
+      if (onClick) map.off('click', handler)
+    }
+  }, [onClick])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    markersRef.current.forEach((m) => m.remove())
+    markersRef.current = markers.map((m) =>
+      new Marker({ color: m.color }).setLngLat([m.lng, m.lat]).addTo(map),
+    )
+  }, [markers])
+
+  return <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
+}
