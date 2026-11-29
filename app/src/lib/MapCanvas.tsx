@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react'
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 
 export type MapMarker = {
+  id?: string
   lng: number
   lat: number
   color: string
@@ -15,9 +16,10 @@ type Props = {
   zoom: number
   markers?: MapMarker[]
   onClick?: (lngLat: { lng: number; lat: number }) => void
+  onMarkerClick?: (id: string) => void
 }
 
-export function MapCanvas({ center, zoom, markers = [], onClick }: Props) {
+export function MapCanvas({ center, zoom, markers = [], onClick, onMarkerClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef<Marker[]>([])
@@ -50,10 +52,17 @@ export function MapCanvas({ center, zoom, markers = [], onClick }: Props) {
     const map = mapRef.current
     if (!map) return
     markersRef.current.forEach((m) => m.remove())
-    markersRef.current = markers.map((m) =>
-      new Marker({ color: m.color }).setLngLat([m.lng, m.lat]).addTo(map),
-    )
-  }, [markers])
+    markersRef.current = markers.map((m) => {
+      const marker = new Marker({ color: m.color }).setLngLat([m.lng, m.lat]).addTo(map)
+      if (m.id) {
+        marker.getElement().addEventListener('click', (e) => {
+          e.stopPropagation()
+          onMarkerClick?.(m.id!)
+        })
+      }
+      return marker
+    })
+  }, [markers, onMarkerClick])
 
   return <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
 }
