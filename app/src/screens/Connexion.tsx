@@ -30,17 +30,44 @@ export function Connexion() {
         alignItems: 'center',
         justifyContent: 'center',
         height: '100svh',
-        gap: 16,
-        padding: 16,
+        gap: 20,
+        padding: 24,
       }}
     >
-      <h1>ASIA MAX</h1>
+      <h1
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-heading)',
+          fontSize: 32,
+          fontWeight: 700,
+          letterSpacing: '0.04em',
+          color: 'var(--color-accent)',
+        }}
+      >
+        ASIA MAX
+      </h1>
       {!email ? (
         <>
-          <p>Qui es-tu ?</p>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <p style={{ color: 'var(--color-text-secondary)', margin: 0 }}>Qui es-tu ?</p>
+          <div style={{ display: 'flex', gap: 10, width: '100%', maxWidth: 320 }}>
             {TRIP_MEMBERS.map((m) => (
-              <button key={m.email} type="button" onClick={() => setEmail(m.email)}>
+              <button
+                key={m.email}
+                type="button"
+                onClick={() => setEmail(m.email)}
+                style={{
+                  flex: 1,
+                  minHeight: 72,
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 16,
+                  background: '#FFFFFF',
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: 17,
+                  fontWeight: 700,
+                  color: 'var(--color-ink)',
+                  boxShadow: 'var(--shadow-card)',
+                }}
+              >
                 {m.name}
               </button>
             ))}
@@ -49,13 +76,39 @@ export function Connexion() {
       ) : (
         <form
           onSubmit={handleSubmit}
-          style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 280 }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 320 }}
         >
-          <label>
-            Mot de passe
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)' }}>Mot de passe</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoFocus
+              style={{
+                fontSize: 15,
+                minHeight: 46,
+                border: '1px solid #D6CFC3',
+                borderRadius: 12,
+                padding: '0 12px',
+                boxSizing: 'border-box',
+                background: '#FFFFFF',
+              }}
+            />
           </label>
-          <button type="submit" disabled={submitting}>
+          <button
+            type="submit"
+            disabled={submitting}
+            style={{
+              minHeight: 48,
+              borderRadius: 12,
+              background: 'var(--color-accent)',
+              color: '#FFFFFF',
+              border: 'none',
+              fontSize: 15,
+              fontWeight: 600,
+            }}
+          >
             Se connecter
           </button>
           <button
@@ -65,12 +118,13 @@ export function Connexion() {
               setPassword('')
               setStatus(null)
             }}
+            style={{ minHeight: 40, background: 'none', border: 'none', fontSize: 13, fontWeight: 600 }}
           >
             Changer de personne
           </button>
         </form>
       )}
-      {status && <p>{status}</p>}
+      {status && <p style={{ color: 'var(--color-accent)', fontSize: 13 }}>{status}</p>}
     </div>
   )
 }

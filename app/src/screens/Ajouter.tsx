@@ -5,6 +5,18 @@ import { uploadPhoto, MAX_PHOTOS } from '../lib/photos'
 import { searchPlace, type GeocodeResult } from '../lib/geocode'
 import { resolveZone, type ResolvedZone } from '../lib/zones'
 
+const labelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)' }
+const inputStyle: React.CSSProperties = {
+  fontSize: 15,
+  minHeight: 46,
+  border: '1px solid #D6CFC3',
+  borderRadius: 12,
+  padding: '0 12px',
+  boxSizing: 'border-box',
+  background: '#FFFFFF',
+  width: '100%',
+}
+
 export function Ajouter({
   position,
   onPositionChange,
@@ -126,40 +138,69 @@ export function Ajouter({
         left: 0,
         right: 0,
         bottom: 0,
-        maxHeight: '70%',
+        maxHeight: '78%',
         overflowY: 'auto',
         background: 'var(--color-bg)',
-        borderTop: '1px solid var(--color-border)',
-        padding: 16,
+        borderRadius: '20px 20px 0 0',
+        boxShadow: 'var(--shadow-sheet)',
+        padding: '18px 20px 24px',
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
-        <label>
-          Chercher un nom ou une adresse
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  handleSearch()
-                }
-              }}
-            />
-            <button type="button" onClick={handleSearch} disabled={searching}>
-              {searching ? '...' : 'Chercher'}
-            </button>
-          </div>
+      <h1 style={{ margin: '0 0 14px', fontFamily: 'var(--font-heading)', fontSize: 22, fontWeight: 700 }}>Ajouter un lieu</h1>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
+        <label htmlFor="recherche-lieu" style={labelStyle}>
+          Nom ou adresse
         </label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input
+            id="recherche-lieu"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                handleSearch()
+              }
+            }}
+            style={inputStyle}
+          />
+          <button
+            type="button"
+            onClick={handleSearch}
+            disabled={searching}
+            style={{
+              minHeight: 46,
+              padding: '0 16px',
+              borderRadius: 12,
+              border: '1px solid #D6CFC3',
+              background: '#FFFFFF',
+              fontSize: 14,
+              fontWeight: 600,
+              flexShrink: 0,
+            }}
+          >
+            {searching ? '...' : 'Chercher'}
+          </button>
+        </div>
         {results.length > 0 && (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, border: '1px solid var(--color-border)', borderRadius: 6 }}>
+          <ul
+            style={{
+              listStyle: 'none',
+              margin: 0,
+              padding: 0,
+              background: '#FFFFFF',
+              border: '1px solid var(--color-border)',
+              borderRadius: 12,
+              overflow: 'hidden',
+            }}
+          >
             {results.map((r, i) => (
-              <li key={i}>
+              <li key={i} style={{ borderBottom: i < results.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
                 <button
                   type="button"
                   onClick={() => pickResult(r)}
-                  style={{ width: '100%', textAlign: 'left', padding: 8, border: 'none', background: 'none' }}
+                  style={{ width: '100%', textAlign: 'left', padding: '10px 12px', border: 'none', background: 'none', fontSize: 14 }}
                 >
                   <strong>{r.name}</strong>
                   {r.subtitle && <span style={{ color: 'var(--color-text-secondary)' }}> — {r.subtitle}</span>}
@@ -169,36 +210,65 @@ export function Ajouter({
           </ul>
         )}
       </div>
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <label>
-        Nom (anglais)
-        <input value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label>
-        Catégorie
-        <select value={category} onChange={(e) => onCategoryChange(e.target.value as Category)}>
-          {CATEGORIES.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Photos (3 maximum)
-        <input type="file" accept="image/*" multiple onChange={handlePhotosChange} />
-      </label>
-      {photos.length > 0 && <p>{photos.length} photo(s) sélectionnée(s)</p>}
-      <p>{position ? `Position : ${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}` : 'Touche la carte pour placer le lieu.'}</p>
-      <p style={{ color: 'var(--color-text-secondary)' }}>
-        {zoneLoading
-          ? 'Détection de la zone...'
-          : zone
-            ? `Zone : ${zone.name}${zone.outOfTrip ? ' (hors des pays du voyage, masqué par défaut)' : ''}`
-            : ''}
-      </p>
-      <button type="submit">Ajouter</button>
-      {status && <p>{status}</p>}
+
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <label htmlFor="nom-lieu" style={labelStyle}>
+            Nom (anglais)
+          </label>
+          <input id="nom-lieu" value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <label htmlFor="categorie-lieu" style={labelStyle}>
+            Catégorie
+          </label>
+          <select
+            id="categorie-lieu"
+            value={category}
+            onChange={(e) => onCategoryChange(e.target.value as Category)}
+            style={inputStyle}
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.icon} {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={labelStyle}>Photos (3 maximum)</span>
+          <input type="file" accept="image/*" multiple onChange={handlePhotosChange} />
+          {photos.length > 0 && <span style={{ fontSize: 13 }}>{photos.length} photo(s) sélectionnée(s)</span>}
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12 }}>
+          <span style={{ background: '#F1ECE3', borderRadius: 6, padding: '4px 8px' }}>
+            {position ? `${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}` : 'Touche la carte pour placer le lieu'}
+          </span>
+          {(zoneLoading || zone) && (
+            <span style={{ background: zone?.outOfTrip ? '#FBEBC2' : '#F1ECE3', borderRadius: 6, padding: '4px 8px' }}>
+              {zoneLoading ? 'Détection de la zone...' : `Zone : ${zone!.name}${zone!.outOfTrip ? ' (hors voyage, masqué par défaut)' : ''}`}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          style={{
+            minHeight: 48,
+            borderRadius: 12,
+            background: 'var(--color-accent)',
+            color: '#FFFFFF',
+            border: 'none',
+            fontSize: 15,
+            fontWeight: 600,
+          }}
+        >
+          Ajouter
+        </button>
+        {status && <p style={{ margin: 0, fontSize: 13, color: 'var(--color-accent)' }}>{status}</p>}
       </form>
     </div>
   )
