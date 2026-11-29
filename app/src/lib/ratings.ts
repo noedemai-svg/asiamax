@@ -4,6 +4,9 @@ import { supabase } from './supabase'
 export type PersonRatings = { noe: number | null; hugo: number | null }
 export type PlaceRatings = Record<string, PersonRatings>
 
+// Seuil à partir duquel une note commune affiche l'étoile sur la carte (2 et 3 -> 2,5 -> étoile ; 2 et 2 -> pas d'étoile).
+export const STARRED_THRESHOLD = 2.5
+
 export function commonRating(r: PersonRatings | undefined): number | null {
   if (!r) return null
   const given = [r.noe, r.hugo].filter((v): v is number => v !== null)

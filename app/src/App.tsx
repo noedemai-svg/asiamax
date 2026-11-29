@@ -5,7 +5,7 @@ import { usePlaces, type PlaceSummary } from './lib/places'
 import { categoryColor, type Category } from './lib/categories'
 import { useSession } from './lib/auth'
 import { usePerson, useAllPersons, TRIP_MEMBERS } from './lib/person'
-import { commonRating, useRatingsMap } from './lib/ratings'
+import { commonRating, useRatingsMap, STARRED_THRESHOLD } from './lib/ratings'
 import { Carte } from './screens/Carte'
 import { Ajouter } from './screens/Ajouter'
 import { Fiche } from './screens/Fiche'
@@ -83,7 +83,7 @@ function App() {
           lng: p.lng,
           lat: p.lat,
           color: categoryColor(p.category),
-          starred: (commonRating(ratingsMap[p.id]) ?? 0) >= 2,
+          starred: (commonRating(ratingsMap[p.id]) ?? 0) >= STARRED_THRESHOLD,
         }))
       : tab === 'ajouter' && addPosition
         ? [{ lng: addPosition.lng, lat: addPosition.lat, color: categoryColor(addCategory) }]

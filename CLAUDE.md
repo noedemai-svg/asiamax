@@ -110,7 +110,7 @@ Catégories (couleur de pin) : Manger `#C2412D`, Boire `#8B5A2B`, Culture `#2F5D
 
 Notation :
 - Note commune = moyenne des notes des **décideurs de l'étape**. C'est vous deux par défaut ; à Suzhou ou à Pékin, seul celui qui y va compte.
-- Étoile sur la carte, visible même dézoomé, si la note commune atteint 2.
+- Étoile sur la carte, visible même dézoomé, si la note commune atteint 2,5 (ex. 2 et 3 → 2,5 → étoile ; 2 et 2 → pas d'étoile).
 - « Avis très différents » si l'écart entre les deux notes est de 2 étoiles.
 - Aucun lieu n'est écarté : ceux notés 1 étoile restent en réserve.
 - Une nouvelle source ne remet jamais les notes à zéro.
