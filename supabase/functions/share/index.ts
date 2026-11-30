@@ -33,7 +33,8 @@ Deno.serve(async (req) => {
   } catch {
     return new Response('Corps JSON invalide', { status: 400 })
   }
-  const { url: rawUrl, token } = body
+  const rawUrl = body.url?.trim()
+  const token = body.token?.trim().toLowerCase()
   if (!rawUrl || !token) return new Response('url et token requis', { status: 400 })
 
   let canonicalUrl: string
@@ -46,16 +47,43 @@ Deno.serve(async (req) => {
     return new Response('URL invalide', { status: 400 })
   }
 
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error('SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY manquant dans les secrets de la fonction')
+    return new Response('Configuration serveur incomplète (clé service manquante)', { status: 500 })
+  }
 
-  const { data: person } = await supabase.from('person').select('id').eq('share_token', token).maybeSingle()
-  if (!person) return new Response('Clé invalide', { status: 401 })
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${serviceRoleKey}` } },
+  })
 
-  const { data: existingSource } = await supabase
+  console.log('Recherche du token (longueur reçue :', token.length, ')')
+  const { data: person, error: personError } = await supabase
+    .from('person')
+    .select('id')
+    .eq('share_token', token)
+    .maybeSingle()
+
+  if (personError) {
+    console.error('Erreur en cherchant la personne :', personError.message)
+    return new Response(`Erreur de lecture (person) : ${personError.message}`, { status: 500 })
+  }
+  if (!person) {
+    console.log('Aucune personne avec ce share_token')
+    return new Response('Clé invalide', { status: 401 })
+  }
+
+  const { data: existingSource, error: sourceError } = await supabase
     .from('source')
     .select('id, shared_by, also_shared_by')
     .eq('canonical_url', canonicalUrl)
     .maybeSingle()
+  if (sourceError) {
+    console.error('Erreur en cherchant la source :', sourceError.message)
+    return new Response(`Erreur de lecture (source) : ${sourceError.message}`, { status: 500 })
+  }
 
   if (existingSource) {
     const alreadyCredited =
