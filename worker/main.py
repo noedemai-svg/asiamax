@@ -33,7 +33,7 @@ import extract  # noqa: E402
 import fetch  # noqa: E402
 import media  # noqa: E402
 import places  # noqa: E402
-from places import QuotaExceededError  # noqa: E402
+from errors import QuotaExceededError  # noqa: E402
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]

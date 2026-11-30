@@ -10,8 +10,12 @@ Vérifié le 30/11/2026 contre le SDK google-genai réellement installé
 `types.GenerateContentConfig`) : `response_json_schema` est le bon champ
 pour un schéma JSON standard comme RESPONSE_SCHEMA ci-dessous (`response_schema`
 existe aussi mais attend plutôt un `types.Schema`/schéma OpenAPI).
-shortcut: seul `MODEL_NAME` n'a pas pu être vérifié sans clé API — change-le
-dans `.env` (GEMINI_MODEL) si le modèle par défaut n'existe plus.
+
+Important (trouvé en testant en vrai, pas dans la doc) : le niveau gratuit
+limite gemini-3.8-flash à 20 appels par JOUR. Les 503 "high demand" vus au
+début n'étaient pas de la surcharge temporaire : c'était déjà ce quota qui
+approchait. Au-delà, l'API renvoie un vrai 429 RESOURCE_EXHAUSTED, traité
+ici comme le quota Google Places (le job attend, il n'échoue pas).
 """
 
 import json
@@ -21,7 +25,9 @@ from typing import Optional, TypedDict
 
 from google import genai
 from google.genai import types
-from google.genai.errors import ServerError
+from google.genai.errors import ClientError, ServerError
+
+from errors import QuotaExceededError
 
 # Le nom exact du modèle Flash change souvent : vérifie-le dans la doc Google
 # (ai.google.dev/gemini-api/docs/models) avant de changer la valeur par défaut.
@@ -116,7 +122,8 @@ def extract_places(media_paths: list[str], caption: str, location_tag: Optional[
     )
 
     # Le modèle Flash est parfois en "high demand" (503) : quelques essais
-    # espacés suffisent généralement (cf. le message d'erreur de Google).
+    # espacés suffisent généralement. Un vrai 429 (quota épuisé) ne se résout
+    # pas en réessayant tout de suite : on le laisse remonter immédiatement.
     last_error: Exception | None = None
     waits = (0, 15, 30, 60)
     for attempt, wait_s in enumerate(waits):
@@ -126,6 +133,10 @@ def extract_places(media_paths: list[str], caption: str, location_tag: Optional[
             response = client.models.generate_content(model=MODEL_NAME, contents=parts, config=config)
             data = json.loads(response.text)
             return data["places"]
+        except ClientError as exc:
+            if "RESOURCE_EXHAUSTED" in str(exc):
+                raise QuotaExceededError(str(exc)) from exc
+            raise
         except ServerError as exc:
             last_error = exc
             print(f"Gemini indisponible (essai {attempt + 1}/{len(waits)}) : {exc}")

@@ -8,16 +8,14 @@ from typing import Optional, TypedDict
 
 import requests
 
+from errors import QuotaExceededError
+
 PLACES_API_KEY = os.environ.get("GOOGLE_PLACES_KEY", "")
 TEXT_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
 DETAILS_URL = "https://places.googleapis.com/v1/places/{place_id}"
 
 TEXT_SEARCH_FIELD_MASK = "places.id,places.displayName,places.location,places.formattedAddress"
 DETAILS_FIELD_MASK = "id,displayName,location,formattedAddress,regularOpeningHours,businessStatus"
-
-
-class QuotaExceededError(RuntimeError):
-    """Limite quotidienne de la Maps Demo Key atteinte : le job doit attendre le lendemain, pas échouer."""
 
 
 class PlaceMatch(TypedDict, total=False):
