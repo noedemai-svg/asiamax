@@ -8,22 +8,32 @@ Pipeline (cahier des charges) :
 5. media.py   : image au bon moment, compression, upload
 6. écriture en base (Realtime prévient les deux téléphones)
 
-shortcut: un seul essai pour l'instant ; en cas d'échec le job passe direct
-en "to_check" avec la raison, sans les "3 essais espacés" prévus au cahier
-des charges (à ajouter via `next_attempt_at` + un déclenchement planifié).
+shortcut: un seul essai pour l'instant (hors quota Google Places, voir
+plus bas) ; en cas d'échec le job passe direct en "to_check" avec la
+raison, sans les "3 essais espacés" prévus au cahier des charges (à
+ajouter via `next_attempt_at` + un déclenchement planifié).
 """
 
 import os
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 
-import requests
+from dotenv import load_dotenv
 
-import dedupe
-import extract
-import fetch
-import media
-import places
+# Avant les imports des autres modules du worker : plusieurs lisent leur clé
+# d'API dès l'import (ex. places.PLACES_API_KEY), il faut que .env soit déjà
+# chargé. N'a aucun effet en CI (pas de .env commité, voir .gitignore).
+load_dotenv()
+
+import requests  # noqa: E402
+
+import dedupe  # noqa: E402
+import extract  # noqa: E402
+import fetch  # noqa: E402
+import media  # noqa: E402
+import places  # noqa: E402
+from places import QuotaExceededError  # noqa: E402
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
@@ -36,12 +46,22 @@ HEADERS = {
 
 def _rest(method: str, path: str, **kwargs):
     response = requests.request(method, f"{SUPABASE_URL}/rest/v1/{path}", headers=HEADERS, timeout=30, **kwargs)
-    response.raise_for_status()
+    if not response.ok:
+        raise RuntimeError(f"Supabase {method} {path} : HTTP {response.status_code} — {response.text}")
     return response.json() if response.content else None
 
 
 def _fail_job(job_id: str, reason: str) -> None:
     _rest("PATCH", f"import_job?id=eq.{job_id}", json={"status": "to_check", "failure_reason": reason})
+
+
+def _postpone_job(job_id: str, reason: str) -> None:
+    tomorrow = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    _rest(
+        "PATCH",
+        f"import_job?id=eq.{job_id}",
+        json={"status": "pending", "failure_reason": reason, "next_attempt_at": tomorrow},
+    )
 
 
 def run(job_id: str, url: str) -> None:
@@ -191,6 +211,10 @@ if __name__ == "__main__":
     url = os.environ["JOB_URL"]
     try:
         run(job_id, url)
+    except QuotaExceededError as exc:
+        print(f"Quota Google Places atteint, job reporté à demain : {exc}", file=sys.stderr)
+        _postpone_job(job_id, str(exc))
     except Exception as exc:
+        print(f"Échec du job : {exc}", file=sys.stderr)
         _fail_job(job_id, str(exc))
         raise

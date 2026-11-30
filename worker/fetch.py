@@ -1,10 +1,15 @@
 """Récupère légende, tag de lieu, date, créateur et médias (vidéo, ou une
 image par diapositive d'un carrousel) d'un réel Instagram ou TikTok.
 
-shortcut: les noms de champs renvoyés par les acteurs Apify sont ceux
-documentés au moment de l'écriture ; vérifie-les sur un run de test dans la
-console Apify avant le premier import réel (ils peuvent changer selon la
-version de l'acteur), notamment la forme exacte d'un carrousel (sidecar).
+Chaque acteur Apify a son propre schéma d'input, vérifié sur
+apify.com/apify/<acteur>/input-schema le 30/11/2026 :
+- instagram-reel-scraper attend `username` (liste, accepte une URL de reel
+  directement) et un `resultsLimit` optionnel ;
+- instagram-scraper (posts/carrousels) attend `directUrls` (liste),
+  `resultsType: "posts"` et `resultsLimit`.
+shortcut: vérifie ces schémas avant un vrai import si Apify a changé
+l'acteur depuis ; les noms de champs de sortie aussi (carouselImages est
+une liste de chaînes, pas une liste d'objets).
 """
 
 import json
@@ -23,11 +28,6 @@ APIFY_GENERAL_ACTOR = "apify~instagram-scraper"  # posts et carrousels
 APIFY_RUN_SYNC_URL = "https://api.apify.com/v2/acts/{actor}/run-sync-get-dataset-items"
 
 
-def _instagram_actor_for(url: str) -> str:
-    path = urlparse(url).path
-    return APIFY_REEL_ACTOR if "/reel" in path else APIFY_GENERAL_ACTOR
-
-
 class FetchedMedia(TypedDict):
     platform: str
     caption: str
@@ -44,13 +44,22 @@ def fetch(url: str, workdir: str) -> FetchedMedia:
 
 
 def _fetch_instagram(url: str, workdir: str) -> FetchedMedia:
+    is_reel = "/reel" in urlparse(url).path
+    actor = APIFY_REEL_ACTOR if is_reel else APIFY_GENERAL_ACTOR
+    body = (
+        {"username": [url], "resultsLimit": 1}
+        if is_reel
+        else {"directUrls": [url], "resultsType": "posts", "resultsLimit": 1}
+    )
+
     response = requests.post(
-        APIFY_RUN_SYNC_URL.format(actor=_instagram_actor_for(url)),
+        APIFY_RUN_SYNC_URL.format(actor=actor),
         params={"token": APIFY_TOKEN},
-        json={"directUrls": [url]},
+        json=body,
         timeout=120,
     )
-    response.raise_for_status()
+    if not response.ok:
+        raise RuntimeError(f"Apify ({actor}) : HTTP {response.status_code} — {response.text}")
     items = response.json()
     if not items:
         raise RuntimeError("Apify n'a rien renvoyé pour ce lien")
@@ -58,14 +67,12 @@ def _fetch_instagram(url: str, workdir: str) -> FetchedMedia:
 
     media_paths: list[str] = []
     video_url = item.get("videoUrl")
-    child_posts = item.get("childPosts") or item.get("sidecarMedias") or []
+    carousel_images = item.get("carouselImages") or []
     if video_url:
         media_paths.append(_download(video_url, workdir, "reel.mp4"))
-    elif child_posts:
-        for i, child in enumerate(child_posts):
-            image_url = child.get("displayUrl") or child.get("imageUrl")
-            if image_url:
-                media_paths.append(_download(image_url, workdir, f"slide_{i}.jpg"))
+    elif carousel_images:
+        for i, image_url in enumerate(carousel_images):
+            media_paths.append(_download(image_url, workdir, f"slide_{i}.jpg"))
     else:
         for i, image_url in enumerate(item.get("images", [])):
             media_paths.append(_download(image_url, workdir, f"slide_{i}.jpg"))
@@ -80,10 +87,17 @@ def _fetch_instagram(url: str, workdir: str) -> FetchedMedia:
     }
 
 
+def _run_yt_dlp(args: list[str]) -> subprocess.CompletedProcess:
+    result = subprocess.run(["yt-dlp", *args], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"yt-dlp a échoué : {result.stderr}")
+    return result
+
+
 def _fetch_tiktok(url: str, workdir: str) -> FetchedMedia:
     output_path = os.path.join(workdir, "reel.mp4")
-    subprocess.run(["yt-dlp", "-o", output_path, url], check=True, capture_output=True)
-    info = subprocess.run(["yt-dlp", "--dump-json", url], check=True, capture_output=True, text=True)
+    _run_yt_dlp(["-o", output_path, url])
+    info = _run_yt_dlp(["--dump-json", url])
     meta = json.loads(info.stdout)
     return {
         "platform": "tiktok",

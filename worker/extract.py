@@ -5,10 +5,13 @@ sans toucher au reste du pipeline). Un seul appel, avec la vidéo ou les
 images, la légende et le tag de lieu ; renvoie une liste de lieux au
 format JSON validé par schéma.
 
-shortcut: les noms de paramètres du SDK google-genai (response_schema,
-Part.from_bytes...) sont écrits d'après la doc au moment de l'écriture ;
-vérifie-les contre la doc actuelle (ai.google.dev) avant le premier vrai
-import, le SDK et les noms de modèles changent souvent.
+Vérifié le 30/11/2026 contre le SDK google-genai réellement installé
+(`client.models.generate_content`, `types.Part.from_bytes`,
+`types.GenerateContentConfig`) : `response_json_schema` est le bon champ
+pour un schéma JSON standard comme RESPONSE_SCHEMA ci-dessous (`response_schema`
+existe aussi mais attend plutôt un `types.Schema`/schéma OpenAPI).
+shortcut: seul `MODEL_NAME` n'a pas pu être vérifié sans clé API — change-le
+dans `.env` (GEMINI_MODEL) si le modèle par défaut n'existe plus.
 """
 
 import json
@@ -110,7 +113,7 @@ def extract_places(media_paths: list[str], caption: str, location_tag: Optional[
         contents=parts,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_schema=RESPONSE_SCHEMA,
+            response_json_schema=RESPONSE_SCHEMA,
         ),
     )
     data = json.loads(response.text)

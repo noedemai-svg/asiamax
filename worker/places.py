@@ -16,6 +16,10 @@ TEXT_SEARCH_FIELD_MASK = "places.id,places.displayName,places.location,places.fo
 DETAILS_FIELD_MASK = "id,displayName,location,formattedAddress,regularOpeningHours,businessStatus"
 
 
+class QuotaExceededError(RuntimeError):
+    """Limite quotidienne de la Maps Demo Key atteinte : le job doit attendre le lendemain, pas échouer."""
+
+
 class PlaceMatch(TypedDict, total=False):
     google_place_id: str
     name: str
@@ -24,6 +28,13 @@ class PlaceMatch(TypedDict, total=False):
     address_local: str
     opening_hours: Optional[str]
     business_status: Optional[str]
+
+
+def _check_response(response: requests.Response, context: str) -> None:
+    if response.status_code == 429 or (response.status_code == 403 and "RESOURCE_EXHAUSTED" in response.text):
+        raise QuotaExceededError(f"{context} : quota Google Places atteint (HTTP {response.status_code})")
+    if not response.ok:
+        raise RuntimeError(f"{context} : HTTP {response.status_code} — {response.text}")
 
 
 def search_place(name: str, city: str) -> Optional[PlaceMatch]:
@@ -38,7 +49,7 @@ def search_place(name: str, city: str) -> Optional[PlaceMatch]:
         json={"textQuery": f"{name}, {city}"},
         timeout=15,
     )
-    response.raise_for_status()
+    _check_response(response, "Text Search")
     found = response.json().get("places", [])
     if not found:
         return None
@@ -62,7 +73,7 @@ def get_place_details(google_place_id: str) -> PlaceMatch:
         },
         timeout=15,
     )
-    response.raise_for_status()
+    _check_response(response, "Place Details")
     data = response.json()
     hours = data.get("regularOpeningHours", {})
     return {
