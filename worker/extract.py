@@ -111,6 +111,20 @@ PROMPT_TEMPLATE = (
 )
 
 
+def _retry_delay_s(exc: ClientError) -> Optional[float]:
+    """Lit le délai réel renvoyé par Gemini (google.rpc.RetryInfo), par ex.
+    'retryDelay': '66473s', plutôt que de deviner un report à 24h."""
+    for detail in (getattr(exc, "details", None) or {}).get("details", []):
+        if str(detail.get("@type", "")).endswith("RetryInfo"):
+            delay = detail.get("retryDelay", "")
+            if isinstance(delay, str) and delay.endswith("s"):
+                try:
+                    return float(delay[:-1])
+                except ValueError:
+                    return None
+    return None
+
+
 def extract_places(media_paths: list[str], caption: str, location_tag: Optional[str]) -> list[ExtractedPlace]:
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
@@ -142,7 +156,7 @@ def extract_places(media_paths: list[str], caption: str, location_tag: Optional[
             return data["places"]
         except ClientError as exc:
             if "RESOURCE_EXHAUSTED" in str(exc):
-                raise QuotaExceededError(str(exc)) from exc
+                raise QuotaExceededError(str(exc), retry_after_s=_retry_delay_s(exc)) from exc
             raise
         except ServerError as exc:
             last_error = exc

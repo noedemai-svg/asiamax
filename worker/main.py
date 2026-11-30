@@ -18,6 +18,7 @@ import os
 import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from dotenv import load_dotenv
 
@@ -68,12 +69,15 @@ def _fail_job(job_id: str, reason: str) -> None:
     _rest("PATCH", f"import_job?id=eq.{job_id}", json={"status": "to_check", "failure_reason": reason})
 
 
-def _postpone_job(job_id: str, reason: str) -> None:
-    tomorrow = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+def _postpone_job(job_id: str, reason: str, retry_after_s: Optional[float] = None) -> None:
+    # Si l'API donne un vrai délai (Gemini), on l'utilise (+5 min de marge)
+    # plutôt que d'attendre 24h à l'aveugle alors que le quota revient plus tôt.
+    delay = timedelta(seconds=retry_after_s + 300) if retry_after_s else timedelta(days=1)
+    next_attempt = (datetime.now(timezone.utc) + delay).isoformat()
     _rest(
         "PATCH",
         f"import_job?id=eq.{job_id}",
-        json={"status": "pending", "failure_reason": reason, "next_attempt_at": tomorrow},
+        json={"status": "pending", "failure_reason": reason, "next_attempt_at": next_attempt},
     )
 
 
@@ -254,8 +258,8 @@ def process_job(job_id: str, url: str) -> None:
     try:
         run(job_id, url)
     except QuotaExceededError as exc:
-        print(f"Quota atteint, job reporté à demain : {exc}", file=sys.stderr)
-        _postpone_job(job_id, str(exc))
+        print(f"Quota atteint, job reporté : {exc}", file=sys.stderr)
+        _postpone_job(job_id, str(exc), exc.retry_after_s)
     except Exception as exc:
         print(f"Échec du job : {exc}", file=sys.stderr)
         _fail_job(job_id, str(exc))
