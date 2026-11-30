@@ -49,6 +49,21 @@ def extract_frame(video_path: str, timestamp_s: float, out_dir: str) -> str:
     return out_path
 
 
+def compress_image(image_path: str, out_dir: str) -> str:
+    """Pour un carrousel : la diapo est déjà une image, pas une vidéo à décoder."""
+    image = Image.open(image_path).convert("RGB")
+    scale = min(1, MAX_DIMENSION / max(image.width, image.height))
+    if scale < 1:
+        image = image.resize((round(image.width * scale), round(image.height * scale)))
+
+    out_path = os.path.join(out_dir, f"frame_{uuid.uuid4().hex}.webp")
+    for quality in (70, 50, 35, 20):
+        image.save(out_path, "WEBP", quality=quality)
+        if os.path.getsize(out_path) <= TARGET_BYTES:
+            break
+    return out_path
+
+
 def upload_image(local_path: str, place_id: str) -> str:
     storage_path = f"{place_id}/{uuid.uuid4().hex}.webp"
     with open(local_path, "rb") as f:

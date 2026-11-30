@@ -35,6 +35,18 @@ import media  # noqa: E402
 import places  # noqa: E402
 from errors import QuotaExceededError  # noqa: E402
 
+MAX_PHOTOS_PER_PLACE = 3  # cahier des charges : "2 à 3 images du réel... au maximum par lieu"
+
+
+def select_moments(primary, extra: list, max_count: int = MAX_PHOTOS_PER_PLACE) -> list:
+    """Jusqu'à max_count moments (timestamp_s ou slide_index) pour un lieu,
+    le principal d'abord, sans doublon."""
+    seen: set = set()
+    moments = [primary, *extra]
+    moments = [m for m in moments if m is not None and not (m in seen or seen.add(m))]
+    return moments[:max_count]
+
+
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 HEADERS = {
@@ -211,9 +223,19 @@ def run(job_id: str, url: str) -> None:
             if already_linked:
                 continue  # réel déjà traité pour ce lieu : pas de nouvelle image en double
 
-            if item.get("timestamp_s") is not None and fetched["media_paths"]:
+            is_video = len(fetched["media_paths"]) == 1 and fetched["media_paths"][0].endswith(".mp4")
+
+            if is_video:
+                moments = select_moments(item.get("timestamp_s"), item.get("extra_timestamps_s", []))
+            else:
+                moments = select_moments(item.get("slide_index"), item.get("extra_slide_indices", []))
+
+            for moment in moments:
                 try:
-                    frame_path = media.extract_frame(fetched["media_paths"][0], item["timestamp_s"], workdir)
+                    if is_video:
+                        frame_path = media.extract_frame(fetched["media_paths"][0], moment, workdir)
+                    else:
+                        frame_path = media.compress_image(fetched["media_paths"][moment], workdir)
                     storage_path = media.upload_image(frame_path, place_id)
                     _rest(
                         "POST",
@@ -221,20 +243,24 @@ def run(job_id: str, url: str) -> None:
                         json={"place_id": place_id, "type": "reel_frame", "storage_path": storage_path},
                     )
                 except Exception as exc:  # une image manquée ne doit pas faire échouer tout le job
-                    print(f"Image non récupérée pour {item['name_en']} : {exc}", file=sys.stderr)
+                    print(f"Image non récupérée pour {item['name_en']} (moment {moment}) : {exc}", file=sys.stderr)
 
     _rest("PATCH", f"import_job?id=eq.{job_id}", json={"status": "done", "failure_reason": None})
 
 
-if __name__ == "__main__":
-    job_id = os.environ["JOB_ID"]
-    url = os.environ["JOB_URL"]
+def process_job(job_id: str, url: str) -> None:
+    """Partagé par le déclenchement direct (ci-dessous) et par
+    retry_pending.py (relance planifiée des jobs reportés pour quota)."""
     try:
         run(job_id, url)
     except QuotaExceededError as exc:
-        print(f"Quota Google Places atteint, job reporté à demain : {exc}", file=sys.stderr)
+        print(f"Quota atteint, job reporté à demain : {exc}", file=sys.stderr)
         _postpone_job(job_id, str(exc))
     except Exception as exc:
         print(f"Échec du job : {exc}", file=sys.stderr)
         _fail_job(job_id, str(exc))
         raise
+
+
+if __name__ == "__main__":
+    process_job(os.environ["JOB_ID"], os.environ["JOB_URL"])

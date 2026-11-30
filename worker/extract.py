@@ -54,6 +54,8 @@ RESPONSE_SCHEMA = {
                     "rank": {"type": "integer"},
                     "timestamp_s": {"type": "number"},
                     "slide_index": {"type": "integer"},
+                    "extra_timestamps_s": {"type": "array", "items": {"type": "number"}, "maxItems": 2},
+                    "extra_slide_indices": {"type": "array", "items": {"type": "integer"}, "maxItems": 2},
                     "price_min": {"type": "number"},
                     "price_max": {"type": "number"},
                     "currency": {"type": "string"},
@@ -83,6 +85,8 @@ class ExtractedPlace(TypedDict, total=False):
     rank: Optional[int]
     timestamp_s: Optional[float]
     slide_index: Optional[int]
+    extra_timestamps_s: Optional[list[float]]
+    extra_slide_indices: Optional[list[int]]
     price_min: Optional[float]
     price_max: Optional[float]
     currency: Optional[str]
@@ -98,9 +102,12 @@ PROMPT_TEMPLATE = (
     "Tu regardes un réel de voyage en Asie. Légende : {caption!r}. "
     "Tag de lieu : {location_tag}.\n"
     "Liste chaque lieu réellement montré ou cité (un \"top 10\" donne 10 entrées, "
-    "chacune avec son rang et son timestamp_s ou slide_index). N'invente jamais "
-    "un lieu absent de la vidéo. Résumé réécrit (summary), sans codes promo, "
-    "hashtags ni bavardage. Donne ton degré de certitude (confidence)."
+    "chacune avec son rang et son timestamp_s ou slide_index). Si ce même lieu "
+    "réapparaît ailleurs dans la vidéo ou sur d'autres diapos (plan large, autre "
+    "angle...), donne aussi jusqu'à 2 moments supplémentaires dans extra_timestamps_s "
+    "ou extra_slide_indices (vide sinon, jamais de doublon du moment déjà donné). "
+    "N'invente jamais un lieu absent de la vidéo. Résumé réécrit (summary), sans "
+    "codes promo, hashtags ni bavardage. Donne ton degré de certitude (confidence)."
 )
 
 
