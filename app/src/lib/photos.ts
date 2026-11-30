@@ -7,12 +7,16 @@ const TARGET_BYTES = 150 * 1024 // visé ~100 Ko, marge acceptée jusqu'à 150 K
 
 export type Photo = { id: string; path: string; url: string }
 
+// Les images tirées d'un réel (reel_frame) s'affichent exactement comme
+// les photos ajoutées à la main (personal_photo).
+const DISPLAYED_MEDIA_TYPES = ['personal_photo', 'reel_frame']
+
 export async function listPhotos(placeId: string): Promise<Photo[]> {
   const { data, error } = await supabase
     .from('media')
     .select('id, storage_path')
     .eq('place_id', placeId)
-    .eq('type', 'personal_photo')
+    .in('type', DISPLAYED_MEDIA_TYPES)
     .order('created_at')
   if (error) throw error
   return (data ?? []).map((m) => ({
@@ -27,7 +31,7 @@ export async function getMainPhoto(placeId: string): Promise<Photo | null> {
     .from('media')
     .select('id, storage_path')
     .eq('place_id', placeId)
-    .eq('type', 'personal_photo')
+    .in('type', DISPLAYED_MEDIA_TYPES)
     .order('created_at')
     .limit(1)
     .maybeSingle()
