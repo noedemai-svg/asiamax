@@ -24,34 +24,41 @@ function hostAllowed(raw: string): boolean {
   return ALLOWED_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))
 }
 
+// Le Raccourci iPhone affiche cette réponse telle quelle dans sa notification :
+// texte lisible, jamais de JSON brut, encodage explicite (sinon les accents
+// peuvent s'afficher mal selon le client qui lit la réponse).
+function text(message: string, status = 200): Response {
+  return new Response(message, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+}
+
 Deno.serve(async (req) => {
-  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
+  if (req.method !== 'POST') return text('Erreur : méthode non autorisée', 405)
 
   let body: { url?: string; token?: string }
   try {
     body = await req.json()
   } catch {
-    return new Response('Corps JSON invalide', { status: 400 })
+    return text('Erreur : corps JSON invalide', 400)
   }
   const rawUrl = body.url?.trim()
   const token = body.token?.trim().toLowerCase()
-  if (!rawUrl || !token) return new Response('url et token requis', { status: 400 })
+  if (!rawUrl || !token) return text('Erreur : url et token requis', 400)
 
   let canonicalUrl: string
   try {
     if (!hostAllowed(rawUrl)) {
-      return new Response('Lien non reconnu (Instagram ou TikTok seulement)', { status: 400 })
+      return text('Erreur : lien non reconnu (Instagram ou TikTok seulement)', 400)
     }
     canonicalUrl = cleanUrl(rawUrl)
   } catch {
-    return new Response('URL invalide', { status: 400 })
+    return text('Erreur : URL invalide', 400)
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if (!supabaseUrl || !serviceRoleKey) {
     console.error('SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY manquant dans les secrets de la fonction')
-    return new Response('Configuration serveur incomplète (clé service manquante)', { status: 500 })
+    return text('Erreur : configuration serveur incomplète (clé service manquante)', 500)
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -68,11 +75,11 @@ Deno.serve(async (req) => {
 
   if (personError) {
     console.error('Erreur en cherchant la personne :', personError.message)
-    return new Response(`Erreur de lecture (person) : ${personError.message}`, { status: 500 })
+    return text(`Erreur : ${personError.message}`, 500)
   }
   if (!person) {
     console.log('Aucune personne avec ce share_token')
-    return new Response('Clé invalide', { status: 401 })
+    return text('Clé invalide', 401)
   }
 
   const { data: existingSource, error: sourceError } = await supabase
@@ -82,7 +89,7 @@ Deno.serve(async (req) => {
     .maybeSingle()
   if (sourceError) {
     console.error('Erreur en cherchant la source :', sourceError.message)
-    return new Response(`Erreur de lecture (source) : ${sourceError.message}`, { status: 500 })
+    return text(`Erreur : ${sourceError.message}`, 500)
   }
 
   if (existingSource) {
@@ -94,7 +101,7 @@ Deno.serve(async (req) => {
         .update({ also_shared_by: [...(existingSource.also_shared_by ?? []), person.id] })
         .eq('id', existingSource.id)
     }
-    return Response.json({ status: 'already_imported' })
+    return text('Déjà importé')
   }
 
   const { data: job, error: jobError } = await supabase
@@ -103,7 +110,7 @@ Deno.serve(async (req) => {
     .select('id')
     .single()
   if (jobError || !job) {
-    return new Response(`Erreur création du job : ${jobError?.message}`, { status: 500 })
+    return text(`Erreur : ${jobError?.message ?? 'création du job impossible'}`, 500)
   }
 
   const dispatchRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/dispatches`, {
@@ -124,8 +131,8 @@ Deno.serve(async (req) => {
       .from('import_job')
       .update({ status: 'error', failure_reason: `repository_dispatch : HTTP ${dispatchRes.status}` })
       .eq('id', job.id)
-    return Response.json({ status: 'queued_dispatch_failed', job_id: job.id }, { status: 202 })
+    return text('Réel ajouté, mais le déclenchement a échoué (on réessaiera)', 202)
   }
 
-  return Response.json({ status: 'queued', job_id: job.id })
+  return text('✓ Réel ajouté, fiche en préparation')
 })

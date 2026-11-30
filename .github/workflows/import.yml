@@ -3,6 +3,16 @@ name: import
 on:
   repository_dispatch:
     types: [import_place]
+  # Permet de relancer un job précis (ex. après un bug corrigé) sans
+  # repartager le réel : onglet Actions -> "import" -> "Run workflow".
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "id de l'import_job à (re)traiter"
+        required: true
+      url:
+        description: "URL canonique du réel (colonne url de ce job)"
+        required: true
 
 jobs:
   run-worker:
@@ -24,8 +34,8 @@ jobs:
         working-directory: worker
         run: python main.py
         env:
-          JOB_ID: ${{ github.event.client_payload.job_id }}
-          JOB_URL: ${{ github.event.client_payload.url }}
+          JOB_ID: ${{ github.event.client_payload.job_id || inputs.job_id }}
+          JOB_URL: ${{ github.event.client_payload.url || inputs.url }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
