@@ -16,14 +16,16 @@ dans `.env` (GEMINI_MODEL) si le modèle par défaut n'existe plus.
 
 import json
 import os
+import time
 from typing import Optional, TypedDict
 
 from google import genai
 from google.genai import types
+from google.genai.errors import ServerError
 
 # Le nom exact du modèle Flash change souvent : vérifie-le dans la doc Google
 # (ai.google.dev/gemini-api/docs/models) avant de changer la valeur par défaut.
-MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 
 CATEGORIES = ["manger", "boire", "culture", "nature", "loisirs", "shopping", "sortir", "pratique"]
 KINDS = ["point", "area", "route", "chain", "taste", "tip"]
@@ -108,13 +110,23 @@ def extract_places(media_paths: list[str], caption: str, location_tag: Optional[
 
     parts.append(PROMPT_TEMPLATE.format(caption=caption, location_tag=location_tag or "aucun"))
 
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=parts,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_json_schema=RESPONSE_SCHEMA,
-        ),
+    config = types.GenerateContentConfig(
+        response_mime_type="application/json",
+        response_json_schema=RESPONSE_SCHEMA,
     )
-    data = json.loads(response.text)
-    return data["places"]
+
+    # Le modèle Flash est parfois en "high demand" (503) : quelques essais
+    # espacés suffisent généralement (cf. le message d'erreur de Google).
+    last_error: Exception | None = None
+    waits = (0, 15, 30, 60)
+    for attempt, wait_s in enumerate(waits):
+        if wait_s:
+            time.sleep(wait_s)
+        try:
+            response = client.models.generate_content(model=MODEL_NAME, contents=parts, config=config)
+            data = json.loads(response.text)
+            return data["places"]
+        except ServerError as exc:
+            last_error = exc
+            print(f"Gemini indisponible (essai {attempt + 1}/{len(waits)}) : {exc}")
+    raise last_error

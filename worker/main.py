@@ -45,7 +45,8 @@ HEADERS = {
 
 
 def _rest(method: str, path: str, **kwargs):
-    response = requests.request(method, f"{SUPABASE_URL}/rest/v1/{path}", headers=HEADERS, timeout=30, **kwargs)
+    headers = {**HEADERS, **kwargs.pop("headers", {})}
+    response = requests.request(method, f"{SUPABASE_URL}/rest/v1/{path}", headers=headers, timeout=30, **kwargs)
     if not response.ok:
         raise RuntimeError(f"Supabase {method} {path} : HTTP {response.status_code} — {response.text}")
     return response.json() if response.content else None
@@ -65,10 +66,16 @@ def _postpone_job(job_id: str, reason: str) -> None:
 
 
 def run(job_id: str, url: str) -> None:
+    from urllib.parse import quote
+
     zones = _rest("GET", "zone?select=id,name_en,country_code")
     existing_places = _rest(
         "GET", "place?select=id,google_place_id,lat,lng,name_en,name_local,name_transcription"
     )
+
+    # Même canonical_url -> rien n'est recréé (règle du cahier des charges) :
+    # utile si ce job est relancé à la main pour une URL déjà traitée.
+    existing_source = _rest("GET", f"source?select=id&canonical_url=eq.{quote(url, safe='')}")
 
     with tempfile.TemporaryDirectory() as workdir:
         fetched = fetch.fetch(url, workdir)
@@ -79,20 +86,23 @@ def run(job_id: str, url: str) -> None:
             return
 
         return_headers = {**HEADERS, "Prefer": "return=representation"}
-        source = _rest(
-            "POST",
-            "source",
-            json={
-                "platform": fetched["platform"],
-                "format": "video" if len(fetched["media_paths"]) == 1 else "carousel",
-                "canonical_url": url,
-                "creator": fetched["creator"],
-                "published_at": fetched["published_at"],
-                "caption": fetched["caption"],
-                "transcript": fetched["caption"],
-            },
-            headers=return_headers,
-        )[0]
+        if existing_source:
+            source = existing_source[0]
+        else:
+            source = _rest(
+                "POST",
+                "source",
+                json={
+                    "platform": fetched["platform"],
+                    "format": "video" if len(fetched["media_paths"]) == 1 else "carousel",
+                    "canonical_url": url,
+                    "creator": fetched["creator"],
+                    "published_at": fetched["published_at"],
+                    "caption": fetched["caption"],
+                    "transcript": fetched["caption"],
+                },
+                headers=return_headers,
+            )[0]
 
         for item in extracted:
             zone = next((z for z in zones if z["name_en"].lower() == item["country"].lower()), None)
@@ -178,18 +188,28 @@ def run(job_id: str, url: str) -> None:
                     }
                 )
 
-            _rest(
-                "POST",
-                "source_place",
-                json={
-                    "source_id": source["id"],
-                    "place_id": place_id,
-                    "rank": item.get("rank"),
-                    "timestamp_s": item.get("timestamp_s"),
-                    "slide_index": item.get("slide_index"),
-                    "creator_opinion": item.get("creator_opinion"),
-                },
+            # unique (source_id, place_id) : ce même réel a déjà pu être traité
+            # pour ce lieu (relance manuelle d'un job déjà fait).
+            already_linked = _rest(
+                "GET",
+                f"source_place?select=id&source_id=eq.{source['id']}&place_id=eq.{place_id}",
             )
+            if not already_linked:
+                _rest(
+                    "POST",
+                    "source_place",
+                    json={
+                        "source_id": source["id"],
+                        "place_id": place_id,
+                        "rank": item.get("rank"),
+                        "timestamp_s": item.get("timestamp_s"),
+                        "slide_index": item.get("slide_index"),
+                        "creator_opinion": item.get("creator_opinion"),
+                    },
+                )
+
+            if already_linked:
+                continue  # réel déjà traité pour ce lieu : pas de nouvelle image en double
 
             if item.get("timestamp_s") is not None and fetched["media_paths"]:
                 try:
@@ -203,7 +223,7 @@ def run(job_id: str, url: str) -> None:
                 except Exception as exc:  # une image manquée ne doit pas faire échouer tout le job
                     print(f"Image non récupérée pour {item['name_en']} : {exc}", file=sys.stderr)
 
-    _rest("PATCH", f"import_job?id=eq.{job_id}", json={"status": "done"})
+    _rest("PATCH", f"import_job?id=eq.{job_id}", json={"status": "done", "failure_reason": None})
 
 
 if __name__ == "__main__":

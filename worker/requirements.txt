@@ -2,3 +2,5 @@ google-genai
 requests
 yt-dlp
 python-dotenv
+av
+pillow
