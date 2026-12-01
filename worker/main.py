@@ -34,7 +34,7 @@ import extract  # noqa: E402
 import fetch  # noqa: E402
 import media  # noqa: E402
 import places  # noqa: E402
-from errors import QuotaExceededError  # noqa: E402
+from errors import QuotaExceededError, TemporaryUnavailableError  # noqa: E402
 
 MAX_PHOTOS_PER_PLACE = 3  # cahier des charges : "2 à 3 images du réel... au maximum par lieu"
 
@@ -257,8 +257,8 @@ def process_job(job_id: str, url: str) -> None:
     retry_pending.py (relance planifiée des jobs reportés pour quota)."""
     try:
         run(job_id, url)
-    except QuotaExceededError as exc:
-        print(f"Quota atteint, job reporté : {exc}", file=sys.stderr)
+    except (QuotaExceededError, TemporaryUnavailableError) as exc:
+        print(f"Reporté (quota ou panne passagère) : {exc}", file=sys.stderr)
         _postpone_job(job_id, str(exc), exc.retry_after_s)
     except Exception as exc:
         print(f"Échec du job : {exc}", file=sys.stderr)
