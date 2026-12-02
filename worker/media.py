@@ -19,6 +19,16 @@ TARGET_BYTES = 150 * 1024
 MAX_DIMENSION = 1600
 
 
+def video_duration_s(video_path: str) -> float:
+    """Pour le repli quand Gemini ne donne aucun timestamp_s sur une vidéo :
+    mieux vaut une image prise au milieu (probablement du vrai contenu)
+    qu'une image à 0s (souvent un écran de titre/transition)."""
+    container = av.open(video_path)
+    duration = container.duration / av.time_base if container.duration else 0.0
+    container.close()
+    return duration
+
+
 def extract_frame(video_path: str, timestamp_s: float, out_dir: str) -> str:
     container = av.open(video_path)
     stream = container.streams.video[0]

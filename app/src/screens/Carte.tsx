@@ -71,6 +71,12 @@ export function Carte({
             <span style={{ fontSize: 11, background: '#F1ECE3', borderRadius: 6, padding: '3px 7px' }}>
               {zoneName(selected.zone) ?? 'zone inconnue'}
             </span>
+            {selected.to_confirm && (
+              <span style={{ fontSize: 11, background: '#FBEBC2', borderRadius: 6, padding: '3px 7px' }}>à confirmer</span>
+            )}
+            {selected.review_status !== 'ok' && (
+              <span style={{ fontSize: 11, background: '#FBEBC2', borderRadius: 6, padding: '3px 7px' }}>à vérifier</span>
+            )}
           </div>
           <div style={{ marginTop: 2 }}>
             <MoyenneBadge ratings={ratings} />

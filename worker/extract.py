@@ -106,12 +106,20 @@ PROMPT_TEMPLATE = (
     "Tu regardes un réel de voyage en Asie. Légende : {caption!r}. "
     "Tag de lieu : {location_tag}.\n"
     "Liste chaque lieu réellement montré ou cité (un \"top 10\" donne 10 entrées, "
-    "chacune avec son rang et son timestamp_s ou slide_index). Si ce même lieu "
-    "réapparaît ailleurs dans la vidéo ou sur d'autres diapos (plan large, autre "
-    "angle...), donne aussi jusqu'à 2 moments supplémentaires dans extra_timestamps_s "
-    "ou extra_slide_indices (vide sinon, jamais de doublon du moment déjà donné). "
-    "N'invente jamais un lieu absent de la vidéo. Résumé réécrit (summary), sans "
-    "codes promo, hashtags ni bavardage. Donne ton degré de certitude (confidence)."
+    "chacune avec son rang). {timestamp_instruction} Si ce même lieu réapparaît "
+    "ailleurs (plan large, autre angle...), donne aussi jusqu'à 2 moments "
+    "supplémentaires dans {extra_field} (vide sinon, jamais de doublon du moment "
+    "déjà donné), en choisissant chaque fois un instant où le lieu est net et "
+    "bien visible à l'écran, jamais un écran de transition, de titre ou de texte "
+    "incrusté par-dessus.\n"
+    "N'invente jamais un lieu absent de la vidéo. Ne remplis price_min/price_max/"
+    "currency QUE si un prix est vraiment dit à voix haute, écrit à l'écran ou "
+    "dans la légende — laisse ces trois champs vides si aucun prix n'apparaît "
+    "nulle part ; n'invente jamais de montant ni de devise. Quand la légende "
+    "donne une petite phrase propre à un lieu (ex. liste numérotée), reprends-la "
+    "dans tips ou creator_opinion plutôt que de laisser ces champs vides. "
+    "Résumé réécrit (summary), sans codes promo, hashtags ni bavardage. Donne "
+    "ton degré de certitude (confidence)."
 )
 
 
@@ -131,6 +139,7 @@ def _retry_delay_s(exc: ClientError) -> Optional[float]:
 
 def extract_places(media_paths: list[str], caption: str, location_tag: Optional[str]) -> list[ExtractedPlace]:
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    is_video = len(media_paths) == 1 and media_paths[0].endswith(".mp4")
 
     parts = []
     for path in media_paths:
@@ -139,7 +148,27 @@ def extract_places(media_paths: list[str], caption: str, location_tag: Optional[
         mime_type = "video/mp4" if path.endswith(".mp4") else "image/jpeg"
         parts.append(types.Part.from_bytes(data=data, mime_type=mime_type))
 
-    parts.append(PROMPT_TEMPLATE.format(caption=caption, location_tag=location_tag or "aucun"))
+    if is_video:
+        timestamp_instruction = (
+            "C'est une vidéo : donne pour CHAQUE lieu un timestamp_s obligatoire "
+            "(jamais de slide_index, ça n'a pas de sens pour une vidéo)."
+        )
+        extra_field = "extra_timestamps_s"
+    else:
+        timestamp_instruction = (
+            "C'est un carrousel de diapos : donne pour CHAQUE lieu un slide_index "
+            "obligatoire (jamais de timestamp_s, ça n'a pas de sens pour des diapos)."
+        )
+        extra_field = "extra_slide_indices"
+
+    parts.append(
+        PROMPT_TEMPLATE.format(
+            caption=caption,
+            location_tag=location_tag or "aucun",
+            timestamp_instruction=timestamp_instruction,
+            extra_field=extra_field,
+        )
+    )
 
     config = types.GenerateContentConfig(
         response_mime_type="application/json",

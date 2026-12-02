@@ -231,6 +231,16 @@ def run(job_id: str, url: str) -> None:
 
             if is_video:
                 moments = select_moments(item.get("timestamp_s"), item.get("extra_timestamps_s", []))
+                if not moments:
+                    # Gemini a parfois oublié timestamp_s malgré la consigne : plutôt
+                    # que 0 image, on prend le milieu de la vidéo (probablement du
+                    # vrai contenu, pas un écran de titre).
+                    try:
+                        duration = media.video_duration_s(fetched["media_paths"][0])
+                        if duration > 0:
+                            moments = [duration / 2]
+                    except Exception as exc:
+                        print(f"Repli image impossible pour {item['name_en']} : {exc}", file=sys.stderr)
             else:
                 moments = select_moments(item.get("slide_index"), item.get("extra_slide_indices", []))
 
