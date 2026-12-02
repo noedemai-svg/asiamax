@@ -12,10 +12,14 @@ pour un schéma JSON standard comme RESPONSE_SCHEMA ci-dessous (`response_schema
 existe aussi mais attend plutôt un `types.Schema`/schéma OpenAPI).
 
 Important (trouvé en testant en vrai, pas dans la doc) : le niveau gratuit
-limite gemini-3.8-flash à 20 appels par JOUR. Les 503 "high demand" vus au
-début n'étaient pas de la surcharge temporaire : c'était déjà ce quota qui
-approchait. Au-delà, l'API renvoie un vrai 429 RESOURCE_EXHAUSTED, traité
-ici comme le quota Google Places (le job attend, il n'échoue pas).
+limite gemini-3.8-flash à 20 appels par JOUR (429 RESOURCE_EXHAUSTED, traité
+comme le quota Google Places : le job attend, il n'échoue pas). Mais même
+quota libre, gemini-3.8-flash (et 3.6-flash) renvoient du 503 "high demand"
+en continu sur le niveau gratuit (problème connu, signalé sur le forum
+officiel Google, pas spécifique à ce projet). Testé en vrai le 02/12/2026 :
+gemini-3.5-flash-lite répond quand les deux autres sont saturés, et extrait
+correctement un lieu réel (pipeline complet jusqu'en base). Devenu le modèle
+par défaut ; GEMINI_MODEL permet de forcer un autre modèle sans toucher au code.
 """
 
 import json
@@ -31,7 +35,7 @@ from errors import QuotaExceededError, TemporaryUnavailableError
 
 # Le nom exact du modèle Flash change souvent : vérifie-le dans la doc Google
 # (ai.google.dev/gemini-api/docs/models) avant de changer la valeur par défaut.
-MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 CATEGORIES = ["manger", "boire", "culture", "nature", "loisirs", "shopping", "sortir", "pratique"]
 KINDS = ["point", "area", "route", "chain", "taste", "tip"]
