@@ -1,0 +1,21 @@
+# 15 réels de test fournis par Noé le 30/11/2026 (sur les 20 prévus par le
+# cahier des charges). Format : url puis, une fois le réel vraiment regardé,
+# le résultat attendu en commentaire sur la ligne suivante.
+# Résultat réel constaté lors du test (date, statut, nb d'images) ajouté
+# en fin de ligne par le robot/Claude, pas deviné à l'avance.
+
+https://www.instagram.com/reel/DgViG4bChU6/
+https://www.instagram.com/reel/De2G25qMJTK/
+https://www.instagram.com/reel/DfYaNIupnsX/
+https://www.instagram.com/reel/DgD7K8gsm5S/
+https://www.instagram.com/reel/DfkGcNZtjSI/
+https://www.instagram.com/reel/Deugb1zuqd6/
+https://www.instagram.com/reel/DaXyRMSvo7n/
+https://www.instagram.com/reel/DfqyhcXB2Db/
+https://www.instagram.com/reel/DgFSVPOtdva/
+https://www.instagram.com/reel/DdtmUMJuOGL/
+https://www.instagram.com/reel/Dc_bBNbJjDc/
+https://www.instagram.com/reel/Df5Fk54yg_C/
+https://www.instagram.com/reel/DgDqNQgxnYG/
+https://www.instagram.com/reel/Dc9FbyNDype/
+https://www.instagram.com/reel/DFA8rnGPegH/

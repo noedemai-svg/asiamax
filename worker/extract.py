@@ -27,7 +27,7 @@ from google import genai
 from google.genai import types
 from google.genai.errors import ClientError, ServerError
 
-from errors import QuotaExceededError
+from errors import QuotaExceededError, TemporaryUnavailableError
 
 # Le nom exact du modèle Flash change souvent : vérifie-le dans la doc Google
 # (ai.google.dev/gemini-api/docs/models) avant de changer la valeur par défaut.
@@ -161,6 +161,7 @@ def extract_places(media_paths: list[str], caption: str, location_tag: Optional[
         except ServerError as exc:
             last_error = exc
             print(f"Gemini indisponible (essai {attempt + 1}/{len(waits)}) : {exc}")
-    # "high demand" qui dure plus que nos quelques essais : pas une panne à
-    # traiter à la main, juste reporter comme un quota (retry.yml rappellera).
-    raise QuotaExceededError(f"Gemini indisponible après {len(waits)} essais : {last_error}", retry_after_s=900) from last_error
+    # "High demand" après plusieurs essais : une panne passagère, pas un
+    # échec définitif. Le job repart tout seul bientôt plutôt que de dormir
+    # en "to_check" en attendant que quelqu'un le relance à la main.
+    raise TemporaryUnavailableError(str(last_error)) from last_error

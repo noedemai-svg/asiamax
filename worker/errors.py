@@ -12,3 +12,13 @@ class QuotaExceededError(RuntimeError):
     def __init__(self, message: str, retry_after_s: Optional[float] = None):
         super().__init__(message)
         self.retry_after_s = retry_after_s
+
+
+class TemporaryUnavailableError(RuntimeError):
+    """Panne temporaire de l'API (ex. 503 "high demand" de Gemini) après
+    épuisement des essais rapides : à réessayer bientôt, pas un échec
+    définitif qui doit dormir en "to_check" en attendant Noé."""
+
+    def __init__(self, message: str, retry_after_s: float = 900):
+        super().__init__(message)
+        self.retry_after_s = retry_after_s
