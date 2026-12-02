@@ -161,4 +161,6 @@ def extract_places(media_paths: list[str], caption: str, location_tag: Optional[
         except ServerError as exc:
             last_error = exc
             print(f"Gemini indisponible (essai {attempt + 1}/{len(waits)}) : {exc}")
-    raise last_error
+    # "high demand" qui dure plus que nos quelques essais : pas une panne à
+    # traiter à la main, juste reporter comme un quota (retry.yml rappellera).
+    raise QuotaExceededError(f"Gemini indisponible après {len(waits)} essais : {last_error}", retry_after_s=900) from last_error
