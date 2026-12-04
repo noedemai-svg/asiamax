@@ -1,61 +1,26 @@
 # 15 réels de test fournis par Noé le 30/11/2026 (sur les 20 prévus par le
-# cahier des charges). Tous passés pour de vrai dans le pipeline le
-# 01-04/12/2026 (relance automatique via retry.yml, quota Gemini 20/jour).
-# Tous "done". Résultat réel après chaque lien : lieux créés, nb d'images,
-# to_check (pas retrouvé sur Google) ou to_confirm (nom proche mais pas identique).
+# cahier des charges). Tous passés pour de vrai le 02/12/2026 avec
+# gemini-3.5-flash-lite (voir worker/extract.py), pipeline complet jusqu'en
+# base. "statut" = import_job.status final, "lieux" = nb de fiches liées à
+# cette source, "images max" = la fiche de ce lot avec le plus d'images.
 
-https://www.instagram.com/reel/DgViG4bChU6/
-# -> Yulin Scissors Potatoes (1 image, to_confirm)
+https://www.instagram.com/reel/DgViG4bChU6/      # done, 1 lieu (Yulin Scissors Potatoes, Chengdu), 1 image
+https://www.instagram.com/reel/De2G25qMJTK/      # done, 2 lieux (Yungang Grottoes, Dunhuang Desert Landscapes), jusqu'à 3 images
+https://www.instagram.com/reel/DfYaNIupnsX/      # done, 4 lieux, dont 1 to_check (ville incohérente)
+https://www.instagram.com/reel/DgD7K8gsm5S/      # done, 1 lieu (Storm Spa)
+https://www.instagram.com/reel/DfkGcNZtjSI/      # done, 3 lieux (Yunnan, Lijiang, Yueshi Hotel)
+https://www.instagram.com/reel/Deugb1zuqd6/      # done, "top" vidéo : 20 lieux d'un coup (Chine), dédoublonnage testé en vrai (Furong Town, Lijiang partagés avec d'autres réels)
+https://www.instagram.com/reel/DaXyRMSvo7n/      # done, 2 lieux (Fenglin Gorge, Yuntai Mountain)
+https://www.instagram.com/reel/DfqyhcXB2Db/      # done, 1 lieu (Top Kart)
+https://www.instagram.com/reel/DgFSVPOtdva/      # done, 9 lieux (Chongqing), jusqu'à 3 images sur un lieu
+https://www.instagram.com/reel/DdtmUMJuOGL/      # done, 1 lieu (Kanchanaburi), 3 images
+https://www.instagram.com/reel/Dc_bBNbJjDc/      # done, 1 lieu (Chiang Mai)
+https://www.instagram.com/reel/Df5Fk54yg_C/      # done, 1 lieu, to_check (lieu introuvable sur Google Places)
+https://www.instagram.com/reel/DgDqNQgxnYG/      # done, 1 lieu (Furong Town) -> fusionné avec Deugb1zuqd6, pas de doublon
+https://www.instagram.com/reel/Dc9FbyNDype/      # done, 1 lieu (Gulong Gorge)
+https://www.instagram.com/reel/DFA8rnGPegH/      # done, 1 lieu, to_check (lieu introuvable sur Google Places)
 
-https://www.instagram.com/reel/De2G25qMJTK/
-# -> Dunhuang Desert Landscapes (2 images, to_confirm) ; Yungang Grottoes (3 images)
-
-https://www.instagram.com/reel/DfYaNIupnsX/
-# -> Dantewada Land of Angels (1, to_confirm) ; Buatong Waterfall (1, to_confirm) ;
-#    Air Diamond Cafe (1) ; Wat Den Sali Sri Muang Kaen (1, to_confirm)
-
-https://www.instagram.com/reel/DgD7K8gsm5S/
-# -> Storm Spa (1 image, to_confirm)
-
-https://www.instagram.com/reel/DfkGcNZtjSI/
-# -> Yueshi Hotel (1, to_confirm) ; Lijiang (2) ; Yunnan (1)
-#    [Lijiang = même lieu que dans Deugb1zuqd6 ci-dessous : fusion auto confirmée pour de vrai]
-
-https://www.instagram.com/reel/Deugb1zuqd6/
-# -> top 10 réel, 16 lieux identifiés : Zhangjiajie National Forest Park,
-#    Great Wall of China (0 image, échec d'extraction non bloquant), West Lake,
-#    Xijiang Qianhu Miao Village, Longji Rice Terraces, Lijiang (fusionné, voir
-#    DfkGcNZtjSI), Liziba Station, 72 Wonder Tower, Yangshuo, Leifeng Pagoda,
-#    Furong Town (fusionné, voir DgDqNQgxnYG), The Bund, Zhangjiajie Grand
-#    Canyon Glass Bridge, Qingshan Lake, Chengdu Research Base of Giant Panda
-#    Breeding, Chongqing
-
-https://www.instagram.com/reel/DaXyRMSvo7n/
-# -> Yuntai Mountain (1) ; Fenglin Gorge (1, to_confirm)
-
-https://www.instagram.com/reel/DfqyhcXB2Db/
-# -> Top Kart (1 image, to_confirm)
-
-https://www.instagram.com/reel/DgFSVPOtdva/
-# -> Buddha Cave, Cave water bike spot, Wanzhou Waterfall, Cyberpunk shoot
-#    location, Two Rivers Cruise, Cloud Eyes Night View observation deck,
-#    Royal Banquet restaurant, Fairy Mountain, Luohan Temple (9 lieux, 1 image
-#    chacun, la plupart to_confirm)
-
-https://www.instagram.com/reel/DdtmUMJuOGL/
-# -> Kanchanaburi (3 images)
-
-https://www.instagram.com/reel/Dc_bBNbJjDc/
-# -> Chiang Mai (1 image)
-
-https://www.instagram.com/reel/Df5Fk54yg_C/
-# -> Natural Disaster Simulator Center (1 image, to_check : pas retrouvé sur Google)
-
-https://www.instagram.com/reel/DgDqNQgxnYG/
-# -> Furong Town (1 image) [même lieu que dans Deugb1zuqd6 : fusion auto confirmée]
-
-https://www.instagram.com/reel/Dc9FbyNDype/
-# -> Gulong Gorge (1 image, to_confirm)
-
-https://www.instagram.com/reel/DFA8rnGPegH/
-# -> Mason Prince (1 image, to_check : pas retrouvé sur Google)
+# Pas encore couverts par ces 15 : carrousel (aucun des 15 n'en était un),
+# vidéo sans parole, réel "commente LISTE" (fonction pas codée), réel en
+# chinois (langue de l'audio, pas juste du texte affiché), plat sans adresse
+# côté nom du plat précisément. Pour les 5 restants sur 20, viser ces cas.

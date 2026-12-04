@@ -7,6 +7,8 @@ export type PlaceSummary = {
   category: string
   lat: number
   lng: number
+  to_confirm: boolean
+  review_status: string
   zone: { name_en: string } | { name_en: string }[] | null
 }
 
@@ -22,7 +24,7 @@ export function usePlaces() {
   const reload = useCallback(() => {
     supabase
       .from('place')
-      .select('id, name_en, category, lat, lng, zone:zone_id(name_en)')
+      .select('id, name_en, category, lat, lng, to_confirm, review_status, zone:zone_id(name_en)')
       .not('lat', 'is', null)
       .then(({ data, error }) => {
         if (error) setError(error.message)

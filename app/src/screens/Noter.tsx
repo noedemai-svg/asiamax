@@ -15,6 +15,8 @@ type QueuePlace = {
   currency: string | null
   duration_minutes: number | null
   extra_transport: string | null
+  to_confirm: boolean
+  review_status: string
   zone: { name_en: string } | { name_en: string }[] | null
 }
 
@@ -50,7 +52,7 @@ export function Noter({ person }: { person: Person }) {
   async function loadQueue() {
     const { data: allPlaces, error } = await supabase
       .from('place')
-      .select('id, name_en, category, summary, price_min, price_max, currency, duration_minutes, extra_transport, zone:zone_id(name_en)')
+      .select('id, name_en, category, summary, price_min, price_max, currency, duration_minutes, extra_transport, to_confirm, review_status, zone:zone_id(name_en)')
       .eq('out_of_trip', false)
     if (error) {
       setStatus(error.message)
@@ -192,6 +194,22 @@ export function Noter({ person }: { person: Person }) {
           >
             {categoryLabel(current.category)}
           </span>
+          {(current.to_confirm || current.review_status !== 'ok') && (
+            <span
+              style={{
+                position: 'absolute',
+                top: 12,
+                right: 12,
+                fontSize: 12,
+                fontWeight: 600,
+                background: '#FBEBC2',
+                borderRadius: 999,
+                padding: '4px 10px',
+              }}
+            >
+              {current.to_confirm ? 'à confirmer' : 'à vérifier'}
+            </span>
+          )}
         </div>
         <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <h2 style={{ margin: 0, fontSize: 21, fontWeight: 700, fontFamily: 'var(--font-heading)' }}>{current.name_en}</h2>
