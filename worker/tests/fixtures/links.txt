@@ -1,21 +1,61 @@
 # 15 réels de test fournis par Noé le 30/11/2026 (sur les 20 prévus par le
-# cahier des charges). Format : url puis, une fois le réel vraiment regardé,
-# le résultat attendu en commentaire sur la ligne suivante.
-# Résultat réel constaté lors du test (date, statut, nb d'images) ajouté
-# en fin de ligne par le robot/Claude, pas deviné à l'avance.
+# cahier des charges). Tous passés pour de vrai dans le pipeline le
+# 01-04/12/2026 (relance automatique via retry.yml, quota Gemini 20/jour).
+# Tous "done". Résultat réel après chaque lien : lieux créés, nb d'images,
+# to_check (pas retrouvé sur Google) ou to_confirm (nom proche mais pas identique).
 
 https://www.instagram.com/reel/DgViG4bChU6/
+# -> Yulin Scissors Potatoes (1 image, to_confirm)
+
 https://www.instagram.com/reel/De2G25qMJTK/
+# -> Dunhuang Desert Landscapes (2 images, to_confirm) ; Yungang Grottoes (3 images)
+
 https://www.instagram.com/reel/DfYaNIupnsX/
+# -> Dantewada Land of Angels (1, to_confirm) ; Buatong Waterfall (1, to_confirm) ;
+#    Air Diamond Cafe (1) ; Wat Den Sali Sri Muang Kaen (1, to_confirm)
+
 https://www.instagram.com/reel/DgD7K8gsm5S/
+# -> Storm Spa (1 image, to_confirm)
+
 https://www.instagram.com/reel/DfkGcNZtjSI/
+# -> Yueshi Hotel (1, to_confirm) ; Lijiang (2) ; Yunnan (1)
+#    [Lijiang = même lieu que dans Deugb1zuqd6 ci-dessous : fusion auto confirmée pour de vrai]
+
 https://www.instagram.com/reel/Deugb1zuqd6/
+# -> top 10 réel, 16 lieux identifiés : Zhangjiajie National Forest Park,
+#    Great Wall of China (0 image, échec d'extraction non bloquant), West Lake,
+#    Xijiang Qianhu Miao Village, Longji Rice Terraces, Lijiang (fusionné, voir
+#    DfkGcNZtjSI), Liziba Station, 72 Wonder Tower, Yangshuo, Leifeng Pagoda,
+#    Furong Town (fusionné, voir DgDqNQgxnYG), The Bund, Zhangjiajie Grand
+#    Canyon Glass Bridge, Qingshan Lake, Chengdu Research Base of Giant Panda
+#    Breeding, Chongqing
+
 https://www.instagram.com/reel/DaXyRMSvo7n/
+# -> Yuntai Mountain (1) ; Fenglin Gorge (1, to_confirm)
+
 https://www.instagram.com/reel/DfqyhcXB2Db/
+# -> Top Kart (1 image, to_confirm)
+
 https://www.instagram.com/reel/DgFSVPOtdva/
+# -> Buddha Cave, Cave water bike spot, Wanzhou Waterfall, Cyberpunk shoot
+#    location, Two Rivers Cruise, Cloud Eyes Night View observation deck,
+#    Royal Banquet restaurant, Fairy Mountain, Luohan Temple (9 lieux, 1 image
+#    chacun, la plupart to_confirm)
+
 https://www.instagram.com/reel/DdtmUMJuOGL/
+# -> Kanchanaburi (3 images)
+
 https://www.instagram.com/reel/Dc_bBNbJjDc/
+# -> Chiang Mai (1 image)
+
 https://www.instagram.com/reel/Df5Fk54yg_C/
+# -> Natural Disaster Simulator Center (1 image, to_check : pas retrouvé sur Google)
+
 https://www.instagram.com/reel/DgDqNQgxnYG/
+# -> Furong Town (1 image) [même lieu que dans Deugb1zuqd6 : fusion auto confirmée]
+
 https://www.instagram.com/reel/Dc9FbyNDype/
+# -> Gulong Gorge (1 image, to_confirm)
+
 https://www.instagram.com/reel/DFA8rnGPegH/
+# -> Mason Prince (1 image, to_check : pas retrouvé sur Google)
